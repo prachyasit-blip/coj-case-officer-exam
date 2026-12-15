@@ -1,4 +1,4 @@
-const CACHE_NAME = 'coj-exam-prep-v5';
+const CACHE_NAME = 'coj-exam-prep-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const ASSETS = [
   './data/questionsExtra.js',
   './data/questionsMastery.js',
   './data/questionsPro.js',
+  './data/questionsCivilCode.js',
   './data/summaries.js',
   './data/lawLookup.js',
   './data/flashcards.js',

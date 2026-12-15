@@ -233,7 +233,7 @@ export function renderNotes(container, { params = {}, navigate }) {
             <div class="grid-2" style="gap:12px;">
               <input id="lookup-search" class="input" value="${escapeHtml(lookupQuery)}" placeholder="🔍 พิมพ์เลขมาตราหรือคำค้นหา...">
               <select id="lookup-subject" class="select">
-                <option value="all">ทุกหมวดวิชา (7 วิชา)</option>
+                <option value="all">ทุกหมวดวิชา (${SUBJECTS.length} วิชา)</option>
                 ${SUBJECTS.map(s => `<option value="${s.id}" ${lookupSubject === s.id ? 'selected' : ''}>${s.icon} ${escapeHtml(s.shortName)}</option>`).join('')}
               </select>
             </div>
@@ -270,7 +270,7 @@ export function renderNotes(container, { params = {}, navigate }) {
           </div>
 
           <div class="card">
-            <h3 class="card-title">🧠 คัมภีร์สูตรจำ & วิธีแยกประเด็นไม่ให้จำสลับทั้ง 7 วิชา</h3>
+            <h3 class="card-title">🧠 คัมภีร์สูตรจำ & วิธีแยกประเด็นไม่ให้จำสลับทั้ง ${SUBJECTS.length} วิชา (ครบ 4 ขา)</h3>
             <p style="font-size:0.88rem; color:var(--text-muted); margin-top:4px;">รวมเทคนิคจำสั้นๆ ครบทุก พ.ร.บ. สำหรับท่องซ้ำก่อนนอนหรือหน้าห้องสอบ</p>
           </div>
           <div class="stack-sm">
@@ -375,7 +375,7 @@ export function renderNotes(container, { params = {}, navigate }) {
     container.innerHTML = `
       <div>
         <div class="tabs">
-          <button class="tab-btn ${activeTab === 'summaries' ? 'active' : ''}" data-note-tab="summaries">📖 สรุป 7 วิชา (${readCount}/${SUMMARIES.length})</button>
+          <button class="tab-btn ${activeTab === 'summaries' ? 'active' : ''}" data-note-tab="summaries">📖 สรุป ${SUBJECTS.length} วิชา (${readCount}/${SUMMARIES.length})</button>
           <button class="tab-btn ${activeTab === 'lookup' ? 'active' : ''}" data-note-tab="lookup">📜 ค้นหามาตรา (${LAW_LOOKUP.length})</button>
           <button class="tab-btn ${activeTab === 'mnemonics' ? 'active' : ''}" data-note-tab="mnemonics">🧠 สูตรจำ 80%+</button>
           <button class="tab-btn ${activeTab === 'tables' ? 'active' : ''}" data-note-tab="tables">⚖️ ตารางเทียบ (${COMPARISON_TABLES.length})</button>

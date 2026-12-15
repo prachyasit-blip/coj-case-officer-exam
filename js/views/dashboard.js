@@ -1,4 +1,4 @@
-import { EXAM_INFO } from '../../data/syllabus.js';
+import { EXAM_INFO, SUBJECTS } from '../../data/syllabus.js';
 import { computeAnalytics, getState, isDailyCompletedToday } from '../storage.js';
 import { escapeHtml, formatThaiDate } from '../utils.js';
 
@@ -141,7 +141,7 @@ export function renderDashboard(container, { navigate }) {
           <div class="kpi-top"><span>คาดการณ์คะแนนภาค ข.</span><span>🏆</span></div>
           <div class="kpi-value">${estimated200} / 200</div>
           <div class="progress-track"><div class="progress-fill gold" style="width:${Math.min(100, stats.accuracyPercent)}%"></div></div>
-          <div class="kpi-sub">เป้าหมาย ≥ 160/200 (80%+) • ถึงเป้าแล้ว ${subjectsHit80}/7 วิชา</div>
+          <div class="kpi-sub">เป้าหมาย ≥ 160/200 (80%+) • ถึงเป้าแล้ว ${subjectsHit80}/${SUBJECTS.length} วิชา</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-top"><span>คลังข้อสอบที่ฝึกแล้ว</span><span>📝</span></div>
@@ -199,7 +199,7 @@ export function renderDashboard(container, { navigate }) {
             `).join('')}
 
             <div class="grid-3" style="gap:10px; margin-top:4px;">
-              <button class="btn btn-outline btn-sm" id="dash-go-podcasts">🎧 พอดแคสต์ MP3 (4 พาร์ท)</button>
+              <button class="btn btn-outline btn-sm" id="dash-go-podcasts">🎧 พอดแคสต์ MP3 (5 พาร์ท)</button>
               <button class="btn btn-outline btn-sm" id="dash-go-flashcards">🃏 Flashcards (${stats.totalFlashcards - stats.masteredFlashcards})</button>
               <button class="btn btn-outline btn-sm" id="dash-go-planner">📅 แผน 30 วัน (${stats.completedDaysCount}/${stats.totalPlanDays})</button>
             </div>

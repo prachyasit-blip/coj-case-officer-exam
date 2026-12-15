@@ -196,6 +196,14 @@ PRONUNCIATION_MAP = [
     (r'อย\.', 'ออ ยอ '),
     (r'วิ\.ผู้บริโภค', 'วิธีพิจารณาคดีผู้บริโภค '),
     (r'วิ\.ทุจริตฯ?', 'วิธีพิจารณาคดีทุจริตและประพฤติมิชอบ '),
+    (r'(?i)\bvs\.?\b', ' เทียบกับ '),
+    (r'อสังหาฯ', 'อสังหาริมทรัพย์ '),
+    (r'(?<!อ)สังหาฯ', 'สังหาริมทรัพย์ '),
+    (r'น\.ส\.3', 'นอ สอ สาม '),
+    (r'บรรพ\s*(\d+)\s*[–-]\s*(\d+)', r'บับ \1 ถึง \2 '),
+    (r'บรรพ\s*(\d+)', r'บับ \1 '),
+    (r'ทุกบรรพ', 'ทุกบับ'),
+    (r'(\d+)\s*–\s*(\d+)', r'\1 ถึง \2'),
     (r'ศาลฯ', 'ศาลยุติธรรม '),
     (r'ฯลฯ', 'และอื่นๆ '),
     (r'ม\.(\d+)', r'มาตรา \1 '),
@@ -306,7 +314,8 @@ def load_all_data():
     q_extra = extract_js_export(DATA_DIR / 'questionsExtra.js', 'EXTRA_QUESTIONS')
     q_mastery = extract_js_export(DATA_DIR / 'questionsMastery.js', 'MASTERY_QUESTIONS')
     q_pro = extract_js_export(DATA_DIR / 'questionsPro.js', 'PRO_QUESTIONS')
-    questions = q_base + q_extra + q_mastery + q_pro
+    q_ccc = extract_js_export(DATA_DIR / 'questionsCivilCode.js', 'CIVIL_CODE_QUESTIONS')
+    questions = q_base + q_extra + q_mastery + q_pro + q_ccc
 
     return {
         'summaries': summaries,
@@ -527,6 +536,53 @@ def build_podcast_parts(data):
         'chapters': chaps4
     })
 
+    # ---- PART 5: เจาะลึกประมวลกฎหมายแพ่งและพาณิชย์ (ครบขาแพ่ง บรรพ 1–6) ----
+    segs5, chaps5 = [], []
+    add_spoken(segs5, 'F', "ยินดีต้อนรับสู่พอดแคสต์ สอบติดเจ้าพนักงานคดี ศาลยุติธรรม พาร์ทที่ 5 ค่ะ พาร์ทนี้จัดเต็มเพื่อปิดจุดแข็งให้ครบทั้ง 4 ขากฎหมายหลักค่ะ", pause_after=0.7)
+    add_spoken(segs5, 'M', "ครบทั้งประมวลกฎหมายแพ่งและพาณิชย์ อาญา วิแพ่ง และวิอาญา โดยพาร์ทที่ 5 นี้จะเจาะลึกประมวลกฎหมายแพ่งและพาณิชย์ครบทุกบรรพ ตั้งแต่บรรพ 1 ถึงบรรพ 6 นิติกรรม ดอกเบี้ยแก้ใหม่ 2564 ละเมิด เอกเทศสัญญา ค้ำประกัน จำนอง กฎหมายสมรสเท่าเทียม 18 ปี และมรดกครับ เริ่มกันเลยครับ", pause_after=1.2)
+
+    add_subject_deep_dive(segs5, chaps5, sum_by_id['civil-code'], data['flashcards'], data['questions'], max_flashcards=20, max_questions=20)
+
+    # Comparison Table #6 (แบบสัญญา & หลักฐานฟ้องร้อง)
+    if len(data['tables']) >= 6:
+        tbl6 = data['tables'][5]
+        chaps5.append((len(segs5), "ตารางเทียบแบบสัญญา & หลักฐานฟ้องร้องใน ป.พ.พ."))
+        add_spoken(segs5, 'F', "ต่อไปมาสรุปตารางเปรียบเทียบจุดที่ออกสอบบ่อยที่สุดในขาแพ่ง คือการแยกแบบสัญญาที่เป็นโมฆะ กับหลักฐานที่แค่ฟ้องบังคับคดีไม่ได้ค่ะ", pause_after=0.8)
+        add_spoken(segs5, 'M', tbl6['title'], pause_after=0.7)
+        for row in tbl6['rows']:
+            row_desc = ' '.join(f"{h} คือ {c}" for h, c in zip(tbl6['headers'], row))
+            add_spoken(segs5, 'F', row_desc, pause_after=0.75)
+
+    # 8 Quick Laws for ป.พ.พ. + Mnemonic #9 + 4 Key Numbers
+    ccc_laws = [law for law in data['law_lookup'] if law.get('subjectId') == 'civil-code']
+    if ccc_laws:
+        chaps5.append((len(segs5), f"สแกน {len(ccc_laws)} มาตราหลัก ป.พ.พ. + จุดหลอก"))
+        add_spoken(segs5, 'F', f"ต่อด้วยการสแกน {len(ccc_laws)} มาตราทองของประมวลกฎหมายแพ่งและพาณิชย์พร้อมจุดหลอกที่ออกสอบบ่อยค่ะ", pause_after=0.8)
+        for idx, law in enumerate(ccc_laws, 1):
+            add_spoken(segs5, 'M', f"มาตราชุดที่ {idx} {law['code']} เรื่อง {law['title']}", pause_after=0.55)
+            add_spoken(segs5, 'M', f"หลักสำคัญคือ {law['summary']}", pause_after=0.6)
+            add_spoken(segs5, 'F', f"ระวังจุดหลอกคือ {law['trap']}", pause_after=0.85)
+
+    ccc_nums = [n for n in data['numbers'] if 'ป.พ.พ.' in n.get('ref', '')]
+    if ccc_nums:
+        chaps5.append((len(segs5), f"ทบทวนตัวเลขสำคัญ ป.พ.พ. ({len(ccc_nums)} จุด)"))
+        add_spoken(segs5, 'F', "ปิดท้ายด้วยทบทวนตัวเลขสำคัญและอายุความหลักในขาแพ่งแบบถามตอบเร็วกันค่ะ", pause_after=0.8)
+        for idx, num in enumerate(ccc_nums, 1):
+            add_spoken(segs5, 'F', f"ตัวเลขที่ {idx} {num['label']} ต้องจำเลขอะไรคะ", pause_after=2.2)
+            add_spoken(segs5, 'M', f"คำตอบคือ {num['number']} อ้างอิง {num['ref']}", pause_after=0.8)
+
+    add_spoken(segs5, 'M', "ยอดเยี่ยมมากครับ คุณเก็บครบประมวลกฎหมายแพ่งและพาณิชย์ทั้ง 6 บรรพ ครบทั้ง 4 ขากฎหมายหลักและกฎหมายเฉพาะศาลยุติธรรมครบทั้ง 5 พาร์ทแล้ว ขอให้สอบผ่านภาค ข. เกิน 80 เปอร์เซ็นต์สมความตั้งใจนะครับ", pause_after=1.2)
+
+    parts.append({
+        'id': 'part5',
+        'filename': 'part5-civil-commercial-code.mp3',
+        'badge': 'PART 5 • ป.พ.พ. (ครบขาแพ่ง บรรพ 1–6)',
+        'title': 'เจาะลึก ป.พ.พ. ครบขาแพ่ง: นิติกรรม ดอกเบี้ยใหม่ 2564 ละเมิด เอกเทศสัญญา สมรสเท่าเทียม 18 ปี & มรดก',
+        'description': 'เสียงสตูดิโอ Neural ไทยแท้ 2 เสียง เว้นจังหวะฟังสบาย ปิดครบ 4 ขากฎหมายหลัก พร้อม Flashcards 20 ข้อ โจทย์จริง 20 ข้อ ตารางเทียบแบบสัญญา และ 8 มาตราหลัก',
+        'segments': segs5,
+        'chapters': chaps5
+    })
+
     return parts
 
 
@@ -706,11 +762,23 @@ async def main():
         return
 
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    results = []
+    # Preserve existing parts in data/podcasts.js when running selective parts (e.g. part5)
+    existing_map = {}
+    podcasts_js_path = DATA_DIR / 'podcasts.js'
+    if only_parts and podcasts_js_path.exists():
+        try:
+            existing_list = extract_js_export(podcasts_js_path, 'PODCAST_PARTS')
+            for item in existing_list:
+                existing_map[item['id']] = item
+        except Exception as e:
+            print(f'Warning: could not load existing podcasts.js: {e}', flush=True)
+
+    all_order = [p['id'] for p in build_podcast_parts(data)]
     for p in parts:
         meta = await generate_part(p, CACHE_DIR)
-        results.append(meta)
-        write_podcasts_js(results)
+        existing_map[meta['id']] = meta
+        ordered_results = [existing_map[pid] for pid in all_order if pid in existing_map]
+        write_podcasts_js(ordered_results)
 
 
 if __name__ == '__main__':

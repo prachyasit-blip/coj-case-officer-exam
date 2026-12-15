@@ -137,7 +137,7 @@ export function renderQBank(container) {
           <div class="grid-3" style="gap:12px;">
             <input id="qbank-search" class="input" value="${escapeHtml(searchQuery)}" placeholder="🔍 ค้นหาคำถาม, มาตรา, เช่น มาตรา 25, ก.ศ., วาจา...">
             <select id="qbank-subject" class="select">
-              <option value="all">ทุกหมวดวิชา (7 วิชา)</option>
+              <option value="all">ทุกหมวดวิชา (${SUBJECTS.length} วิชา)</option>
               ${SUBJECTS.map(s => `<option value="${s.id}" ${subjectFilter === s.id ? 'selected' : ''}>${s.icon} ${escapeHtml(s.shortName)}</option>`).join('')}
             </select>
             <select id="qbank-status" class="select">
