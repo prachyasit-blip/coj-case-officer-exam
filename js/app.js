@@ -1,0 +1,207 @@
+import {
+  getState,
+  subscribe,
+  setTheme,
+  setFontSize,
+  computeAnalytics
+} from './storage.js';
+import { formatThaiDate, closeModal, stopSpeech, showToast } from './utils.js';
+import { renderDashboard } from './views/dashboard.js';
+import { renderExam, stopExamTimer } from './views/exam.js';
+import { renderQBank } from './views/qbank.js';
+import { renderNotes } from './views/notes.js';
+import { renderFlashcards, detachFlashcardKeys } from './views/flashcards.js';
+import { renderPlanner } from './views/planner.js';
+import { renderSettings } from './views/settings.js';
+
+const ROUTES = {
+  dashboard: {
+    title: 'แดชบอร์ดภาพรวม',
+    subtitle: 'เจ้าพนักงานคดีปฏิบัติการ สำนักงานศาลยุติธรรม (ภาค ข. 200 คะแนน)',
+    render: renderDashboard
+  },
+  exam: {
+    title: 'สนามสอบจำลอง & ฝึกทำข้อสอบ',
+    subtitle: 'จำลองสอบจับเวลาจริง ฝึกทำแยกรายวิชา และเก็บตกข้อที่เคยตอบผิด',
+    render: renderExam
+  },
+  qbank: {
+    title: 'คลังข้อสอบเก่า & ข้อสอบส่วนตัว',
+    subtitle: 'ค้นหาตามมาตรา กรองข้อบุ๊กมาร์ก และเพิ่มคลังข้อสอบของคุณเอง',
+    render: renderQBank
+  },
+  notes: {
+    title: 'สรุปเนื้อหา ตัวบท & สมุดโน้ต',
+    subtitle: 'สรุปกฎหมาย 7 วิชา ตารางเปรียบเทียบจุดออกสอบ และตัวเลขสำคัญที่ต้องจำ',
+    render: renderNotes
+  },
+  flashcards: {
+    title: 'Flashcards ระบบทบทวนความจำ',
+    subtitle: 'พลิกการ์ดทบทวนมาตราสำคัญและข้อยกเว้นกฎหมายได้ทุกวัน',
+    render: renderFlashcards
+  },
+  planner: {
+    title: 'ตารางอ่านหนังสือ 30 วัน & Pomodoro',
+    subtitle: 'วางแผนเตรียมสอบทีละขั้นพร้อมนาฬิกาจับเวลาโฟกัส',
+    render: renderPlanner
+  },
+  settings: {
+    title: 'ตั้งค่า & สำรองข้อมูล',
+    subtitle: 'กำหนดวันสอบ เป้าหมายรายวัน และ Export/Import ข้อมูลความคืบหน้า',
+    render: renderSettings
+  }
+};
+
+let currentRoute = 'dashboard';
+
+const appContent = document.getElementById('app-content');
+const pageTitle = document.getElementById('page-title');
+const pageSubtitle = document.getElementById('page-subtitle');
+const sidebar = document.getElementById('sidebar');
+const sidebarBackdrop = document.getElementById('sidebar-backdrop');
+const themeToggleBtn = document.getElementById('theme-toggle-btn');
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  if (themeToggleBtn) {
+    themeToggleBtn.textContent = theme === 'dark' ? '☀️' : '🌙';
+  }
+}
+
+function applyFontSize(size) {
+  document.documentElement.setAttribute('data-font', size || 'md');
+}
+
+function updateChrome() {
+  const state = getState();
+  const stats = computeAnalytics();
+
+  applyTheme(state.theme);
+  applyFontSize(state.fontSize);
+
+  // Countdown
+  const daysEl = document.getElementById('countdown-days');
+  const dateEl = document.getElementById('countdown-date-text');
+  const streakEl = document.getElementById('sidebar-streak');
+
+  if (daysEl && dateEl) {
+    if (state.examDate) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(state.examDate + 'T00:00:00');
+      const diff = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+      if (diff > 0) {
+        daysEl.textContent = `อีก ${diff} วัน`;
+      } else if (diff === 0) {
+        daysEl.textContent = 'วันสอบวันนี้!';
+      } else {
+        daysEl.textContent = `ผ่านไป ${Math.abs(diff)} วัน`;
+      }
+      dateEl.textContent = formatThaiDate(state.examDate);
+    } else {
+      daysEl.textContent = 'รอประกาศวันสอบ';
+      dateEl.textContent = 'โหมดเตรียมพร้อมล่วงหน้า';
+    }
+  }
+  if (streakEl) {
+    streakEl.textContent = `🔥 ${state.streakDays || 1} วันติด`;
+  }
+
+  // Readiness mini bar
+  const pctEl = document.getElementById('sidebar-readiness-pct');
+  const barEl = document.getElementById('sidebar-readiness-bar');
+  if (pctEl) pctEl.textContent = `${stats.readinessPercent}%`;
+  if (barEl) barEl.style.width = `${stats.readinessPercent}%`;
+
+  // Wrong answers badge
+  const wrongBadge = document.getElementById('badge-wrong-count');
+  if (wrongBadge) {
+    wrongBadge.textContent = String(stats.wrongCount);
+    wrongBadge.hidden = stats.wrongCount === 0;
+  }
+}
+
+function closeMobileSidebar() {
+  sidebar?.classList.remove('open');
+  sidebarBackdrop?.classList.remove('open');
+}
+
+export function navigate(route, params = {}) {
+  if (!ROUTES[route]) route = 'dashboard';
+  stopExamTimer();
+  detachFlashcardKeys();
+  stopSpeech();
+  currentRoute = route;
+  closeMobileSidebar();
+
+  document.querySelectorAll('.nav-item').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.route === route);
+  });
+  document.querySelectorAll('.bottom-nav-item').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.route === route);
+  });
+
+  const config = ROUTES[route];
+  if (pageTitle) pageTitle.textContent = config.title;
+  if (pageSubtitle) pageSubtitle.textContent = config.subtitle;
+
+  if (appContent) {
+    appContent.innerHTML = '';
+    config.render(appContent, { params, navigate });
+  }
+  window.scrollTo({ top: 0, behavior: 'instant' });
+  updateChrome();
+}
+
+// Wire navigation & controls
+document.querySelectorAll('.nav-item, .bottom-nav-item').forEach(btn => {
+  btn.addEventListener('click', () => navigate(btn.dataset.route));
+});
+
+document.getElementById('quick-mock-btn')?.addEventListener('click', () => {
+  navigate('exam', { autoMode: 'official50' });
+});
+
+const FONT_STEPS = ['sm', 'md', 'lg'];
+const FONT_LABELS = { sm: 'ตัวอักษรขนาดเล็ก', md: 'ตัวอักษรขนาดปกติ', lg: 'ตัวอักษรขนาดใหญ่' };
+document.getElementById('font-dec-btn')?.addEventListener('click', () => {
+  const idx = FONT_STEPS.indexOf(getState().fontSize || 'md');
+  const next = FONT_STEPS[Math.max(0, idx - 1)];
+  setFontSize(next);
+  showToast(FONT_LABELS[next]);
+});
+document.getElementById('font-inc-btn')?.addEventListener('click', () => {
+  const idx = FONT_STEPS.indexOf(getState().fontSize || 'md');
+  const next = FONT_STEPS[Math.min(FONT_STEPS.length - 1, idx + 1)];
+  setFontSize(next);
+  showToast(FONT_LABELS[next]);
+});
+
+// Register PWA Service Worker
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+
+themeToggleBtn?.addEventListener('click', () => {
+  const next = getState().theme === 'dark' ? 'light' : 'dark';
+  setTheme(next);
+});
+
+document.getElementById('open-sidebar-btn')?.addEventListener('click', () => {
+  sidebar?.classList.add('open');
+  sidebarBackdrop?.classList.add('open');
+});
+
+document.getElementById('close-sidebar-btn')?.addEventListener('click', closeMobileSidebar);
+sidebarBackdrop?.addEventListener('click', closeMobileSidebar);
+
+document.getElementById('modal-close-btn')?.addEventListener('click', closeModal);
+document.getElementById('modal-overlay')?.addEventListener('click', (e) => {
+  if (e.target.id === 'modal-overlay') closeModal();
+});
+
+subscribe(() => updateChrome());
+
+// Initial render
+updateChrome();
+navigate('dashboard');

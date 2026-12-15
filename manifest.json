@@ -1,0 +1,20 @@
+{
+  "name": "สอบติดเจ้าพนักงานคดี ศาลยุติธรรม",
+  "short_name": "สอบติดเจ้าพนักงานคดี",
+  "description": "ระบบเตรียมสอบภาค ข. เจ้าพนักงานคดีปฏิบัติการ สำนักงานศาลยุติธรรม 200 ข้อ + 100 Flashcards + คัมภีร์สูตรจำ 80%+ ใช้งาน Offline ได้",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0F1E3A",
+  "theme_color": "#0F1E3A",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

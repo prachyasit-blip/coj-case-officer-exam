@@ -1,0 +1,264 @@
+import { EXAM_INFO } from '../../data/syllabus.js';
+import { computeAnalytics, getState, isDailyCompletedToday } from '../storage.js';
+import { escapeHtml, formatThaiDate } from '../utils.js';
+
+function renderScoreChart(history) {
+  if (!history || history.length === 0) {
+    return `
+      <div style="text-align:center; padding: 34px 16px; color: var(--text-muted);">
+        <div style="font-size:2rem; margin-bottom:6px;">📈</div>
+        <div>ยังไม่มีประวัติการสอบจำลอง ลองเริ่มทำชุดแรกเพื่อติดตามกราฟพัฒนาการคะแนน!</div>
+      </div>
+    `;
+  }
+  const recent = history.slice(0, 8).reverse();
+  const maxH = 135;
+  const barW = 46;
+  const gap = 22;
+  const width = Math.max(360, recent.length * (barW + gap) + 40);
+
+  const bars = recent.map((item, idx) => {
+    const x = 24 + idx * (barW + gap);
+    const pct = Math.min(100, Math.max(4, item.percent));
+    const h = Math.round((pct / 100) * maxH);
+    const y = maxH - h + 20;
+    const fill = item.percent >= 80 ? '#15803D' : item.percent >= 60 ? '#C89B3C' : '#DC2626';
+    return `
+      <g>
+        <rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="7" fill="${fill}" opacity="0.92"></rect>
+        <text x="${x + barW / 2}" y="${y - 6}" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor">${item.percent}%</text>
+        <text x="${x + barW / 2}" y="${maxH + 38}" text-anchor="middle" font-size="11" fill="var(--text-muted)">ครั้งที่ ${idx + 1}</text>
+      </g>
+    `;
+  }).join('');
+
+  const passY = maxH - Math.round(0.6 * maxH) + 20;
+  const target80Y = maxH - Math.round(0.8 * maxH) + 20;
+
+  return `
+    <div style="overflow-x:auto;">
+      <svg viewBox="0 0 ${width} ${maxH + 52}" style="width:100%; max-height:205px; display:block;">
+        <line x1="12" y1="${target80Y}" x2="${width - 12}" y2="${target80Y}" stroke="#C89B3C" stroke-dasharray="6 4" stroke-width="1.8" opacity="0.9"></line>
+        <text x="${width - 14}" y="${target80Y - 5}" text-anchor="end" font-size="11" fill="#C89B3C" font-weight="700">🏆 เป้า 80% (160/200)</text>
+        <line x1="12" y1="${passY}" x2="${width - 12}" y2="${passY}" stroke="#15803D" stroke-dasharray="4 4" stroke-width="1.3" opacity="0.65"></line>
+        <text x="${width - 14}" y="${passY - 4}" text-anchor="end" font-size="10.5" fill="#15803D" font-weight="600">เกณฑ์ผ่าน 60%</text>
+        ${bars}
+      </svg>
+    </div>
+  `;
+}
+
+export function renderDashboard(container, { navigate }) {
+  const state = getState();
+  const stats = computeAnalytics();
+
+  const weakest = [...stats.subjectMetrics]
+    .sort((a, b) => (a.answered === 0 ? -1 : a.accuracy) - (b.answered === 0 ? -1 : b.accuracy))
+    .slice(0, 2);
+
+  const part1Subs = stats.subjectMetrics.filter(s => s.partId === 'part1');
+  const part2Subs = stats.subjectMetrics.filter(s => s.partId === 'part2');
+
+  const estimated200 = stats.answeredUnique > 0
+    ? Math.round((stats.accuracyPercent / 100) * EXAM_INFO.totalScore)
+    : 0;
+  const subjectsHit80 = stats.subjectMetrics.filter(s => s.answered > 0 && s.accuracy >= 80).length;
+  const dailyDone = isDailyCompletedToday();
+
+  const renderSubjectRow = (sub) => {
+    const statusBadge = sub.answered === 0
+      ? '<span class="badge">ยังไม่เริ่มฝึก</span>'
+      : sub.accuracy >= 80
+        ? `<span class="badge badge-success">🏆 ถึงเป้า ${sub.accuracy}%</span>`
+        : sub.accuracy >= 60
+          ? `<span class="badge badge-gold">ผ่าน ${sub.accuracy}% (ลุ้นถึง 80%)</span>`
+          : `<span class="badge badge-danger">เร่งทบทวน ${sub.accuracy}%</span>`;
+
+    return `
+      <div class="subject-row">
+        <div class="subject-row-top">
+          <div class="subject-name">
+            <span>${sub.icon}</span>
+            <span>${escapeHtml(sub.shortName)}</span>
+          </div>
+          <div class="row-wrap" style="gap:8px;">
+            ${statusBadge}
+            <button class="btn btn-outline btn-sm" data-practice-subject="${sub.id}">ฝึกวิชานี้</button>
+          </div>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" style="width:${sub.coverage}%; background:${sub.color};"></div>
+        </div>
+        <div class="row-between" style="font-size:0.82rem; color:var(--text-muted);">
+          <span>ทำแล้ว ${sub.answered}/${sub.totalQuestions} ข้อ (ตอบถูกล่าสุด ${sub.correct} ข้อ)</span>
+          <span>น้ำหนักสอบ ~${sub.weightPercent}%</span>
+        </div>
+      </div>
+    `;
+  };
+
+  container.innerHTML = `
+    <div class="stack-md">
+      <!-- Hero Banner -->
+      <section class="hero-banner">
+        <div>
+          <div class="hero-badge">⚖️ ${escapeHtml(EXAM_INFO.partLabel)} • คะแนนเต็ม ${EXAM_INFO.totalScore} คะแนน</div>
+          <h2 class="hero-title">${escapeHtml(EXAM_INFO.projectName)}</h2>
+          <p class="hero-desc">
+            ระบบเตรียมสอบครบวงจรสำหรับตำแหน่ง <strong>${escapeHtml(EXAM_INFO.position)}</strong>
+            รวมคลังข้อสอบพร้อมมาตราอ้างอิง สนามสอบจำลองจับเวลา สรุปเนื้อหา Flashcards และแผนอ่านหนังสือ 30 วัน
+          </p>
+        </div>
+        <div class="row-wrap">
+          <button class="btn btn-gold btn-lg" id="dash-start-mock">🏛️ สอบจำลองสัดส่วนจริง 200 คะแนน</button>
+          <button class="btn btn-outline btn-lg" id="dash-hard-drill" style="background:rgba(220,38,38,0.22); color:#fff; border-color:rgba(248,113,113,0.45);">
+            🔥 เจาะข้อสอบยาก 80%+
+          </button>
+          <button class="btn btn-outline btn-lg" id="dash-review-wrong" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.3);">
+            🎯 เก็บตกข้อผิด (${stats.wrongCount})
+          </button>
+        </div>
+      </section>
+
+      <!-- Daily 10-Min Mission Card -->
+      <section class="daily-card">
+        <div>
+          <div class="row-wrap" style="gap:8px; margin-bottom:4px;">
+            <span class="badge ${dailyDone ? 'badge-success' : 'badge-gold'}">${dailyDone ? '✅ ภารกิจวันนี้สำเร็จแล้ว!' : '⚡ ภารกิจประจำวัน (5–10 นาที)'}</span>
+            <span class="badge">คัดข้อผิด + ข้อยาก + ข้อใหม่ 10 ข้อ</span>
+          </div>
+          <h3 class="card-title">ท้าดวล 10 ข้อประจำวัน (Daily 10-Min Drill)</h3>
+          <p style="font-size:0.88rem; color:var(--text-secondary);">ทำสั้นๆ วันละ 10 ข้อบนมือถือหรือคอม เพื่อรักษาจังหวะความแม่นยำให้ทะลุ 80%+ ก่อนวันสอบ</p>
+        </div>
+        <button class="btn ${dailyDone ? 'btn-outline' : 'btn-gold'}" id="dash-daily-drill">
+          ${dailyDone ? '🔄 ทำชุดท้าดวลอีกรอบ' : '⚡ เริ่มภารกิจ 10 ข้อเลย!'}
+        </button>
+      </section>
+
+      <!-- KPI Cards -->
+      <section class="grid-4">
+        <div class="kpi-card">
+          <div class="kpi-top"><span>คาดการณ์คะแนนภาค ข.</span><span>🏆</span></div>
+          <div class="kpi-value">${estimated200} / 200</div>
+          <div class="progress-track"><div class="progress-fill gold" style="width:${Math.min(100, stats.accuracyPercent)}%"></div></div>
+          <div class="kpi-sub">เป้าหมาย ≥ 160/200 (80%+) • ถึงเป้าแล้ว ${subjectsHit80}/7 วิชา</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top"><span>คลังข้อสอบที่ฝึกแล้ว</span><span>📝</span></div>
+          <div class="kpi-value">${stats.answeredUnique} / ${stats.totalQuestions}</div>
+          <div class="kpi-sub">ความแม่นยำรวม ${stats.accuracyPercent}% • บุ๊กมาร์ก ${state.bookmarkedQuestions.length} ข้อ</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top"><span>Flashcards ที่จำแม่น</span><span>🃏</span></div>
+          <div class="kpi-value">${stats.masteredFlashcards} / ${stats.totalFlashcards}</div>
+          <div class="kpi-sub">อ่านสรุปแล้ว ${stats.readSummariesCount}/${stats.totalSummaries} วิชา</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-top"><span>เวลาอ่านวันนี้</span><span>⏳</span></div>
+          <div class="kpi-value">${stats.todayMinutes} นาที</div>
+          <div class="kpi-sub">เป้าหมาย ${state.dailyGoalMinutes} นาที/วัน • สะสม ${stats.totalStudyMinutes} นาที</div>
+        </div>
+      </section>
+
+      <!-- Quick Actions & Weak Spots -->
+      <section class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">📈 พัฒนาการคะแนนสนามสอบจำลอง</h3>
+            <span class="badge badge-gold">สอบไปแล้ว ${state.examHistory.length} ครั้ง</span>
+          </div>
+          ${renderScoreChart(state.examHistory)}
+          ${state.examHistory.length > 0 ? `
+            <div style="margin-top:12px; font-size:0.86rem; color:var(--text-secondary);">
+              ล่าสุด: <strong>${state.examHistory[0].correct}/${state.examHistory[0].total} ข้อ (${state.examHistory[0].percent}%)</strong> เมื่อ ${formatThaiDate(state.examHistory[0].date)}
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3 class="card-title">🚨 จุดที่ควรโฟกัสด่วน & ทางลัดอ่านสอบ</h3>
+            <span class="badge badge-warning">แนะนำวันนี้</span>
+          </div>
+          <div class="stack-sm">
+            ${weakest.map(w => `
+              <div class="subject-row" style="border-left:4px solid ${w.color};">
+                <div class="row-between">
+                  <div>
+                    <strong>${w.icon} ${escapeHtml(w.shortName)}</strong>
+                    <div style="font-size:0.84rem; color:var(--text-muted);">
+                      ${w.answered === 0 ? 'ยังไม่เคยลองทำข้อสอบวิชานี้' : `ความแม่นยำปัจจุบัน ${w.accuracy}% (${w.correct}/${w.answered} ข้อ)`}
+                    </div>
+                  </div>
+                  <div class="row-wrap" style="gap:6px;">
+                    <button class="btn btn-outline btn-sm" data-read-subject="${w.id}">อ่านสรุป</button>
+                    <button class="btn btn-primary btn-sm" data-practice-subject="${w.id}">ฝึกเลย</button>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+
+            <div class="grid-2" style="gap:10px; margin-top:4px;">
+              <button class="btn btn-outline" id="dash-go-flashcards">🃏 ท่อง Flashcards (${stats.totalFlashcards - stats.masteredFlashcards} ใบที่เหลือ)</button>
+              <button class="btn btn-outline" id="dash-go-planner">📅 แผนอ่าน 30 วัน (${stats.completedDaysCount}/${stats.totalPlanDays})</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Syllabus Progress Breakdown -->
+      <section class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">🏛️ หมวดที่ 1: กฎหมายองค์กรและระเบียบราชการ</h3>
+              <p style="font-size:0.85rem; color:var(--text-muted);">คะแนนเต็ม 80 คะแนน (40% ของภาค ข.)</p>
+            </div>
+          </div>
+          <div class="stack-sm">
+            ${part1Subs.map(renderSubjectRow).join('')}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3 class="card-title">⚖️ หมวดที่ 2: ลักษณะงานเจ้าพนักงานคดี & วิธีพิจารณาความ</h3>
+              <p style="font-size:0.85rem; color:var(--text-muted);">คะแนนเต็ม 120 คะแนน (60% ของภาค ข.)</p>
+            </div>
+          </div>
+          <div class="stack-sm">
+            ${part2Subs.map(renderSubjectRow).join('')}
+          </div>
+        </div>
+      </section>
+    </div>
+  `;
+
+  container.querySelector('#dash-start-mock')?.addEventListener('click', () => {
+    navigate('exam', { autoMode: 'official50' });
+  });
+  container.querySelector('#dash-daily-drill')?.addEventListener('click', () => {
+    navigate('exam', { autoMode: 'daily' });
+  });
+  container.querySelector('#dash-hard-drill')?.addEventListener('click', () => {
+    navigate('exam', { autoMode: 'hard' });
+  });
+  container.querySelector('#dash-review-wrong')?.addEventListener('click', () => {
+    navigate('exam', { autoMode: 'wrong' });
+  });
+  container.querySelector('#dash-go-flashcards')?.addEventListener('click', () => navigate('flashcards'));
+  container.querySelector('#dash-go-planner')?.addEventListener('click', () => navigate('planner'));
+
+  container.querySelectorAll('[data-practice-subject]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      navigate('exam', { autoMode: 'subject', subjectId: btn.dataset.practiceSubject });
+    });
+  });
+
+  container.querySelectorAll('[data-read-subject]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      navigate('notes', { subjectId: btn.dataset.readSubject });
+    });
+  });
+}
