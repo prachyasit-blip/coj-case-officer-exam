@@ -21,6 +21,18 @@ import {
 
 let activeTimerId = null;
 
+function shuffleQuestionOptions(questions) {
+  return questions.map(q => {
+    const tagged = q.options.map((text, idx) => ({ text, isCorrect: idx === q.answerIndex }));
+    const mixed = shuffleArray(tagged);
+    return {
+      ...q,
+      options: mixed.map(item => item.text),
+      answerIndex: mixed.findIndex(item => item.isCorrect)
+    };
+  });
+}
+
 export function stopExamTimer() {
   if (activeTimerId) {
     clearInterval(activeTimerId);
@@ -289,7 +301,7 @@ export function renderExam(container, { params = {}, navigate }) {
     session = {
       label,
       mode,
-      questions,
+      questions: shuffleQuestionOptions(questions),
       instantFeedback,
       timeLimitSec,
       remainingSec: timeLimitSec,
