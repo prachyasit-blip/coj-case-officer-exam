@@ -198,9 +198,10 @@ export function renderDashboard(container, { navigate }) {
               </div>
             `).join('')}
 
-            <div class="grid-2" style="gap:10px; margin-top:4px;">
-              <button class="btn btn-outline" id="dash-go-flashcards">🃏 ท่อง Flashcards (${stats.totalFlashcards - stats.masteredFlashcards} ใบที่เหลือ)</button>
-              <button class="btn btn-outline" id="dash-go-planner">📅 แผนอ่าน 30 วัน (${stats.completedDaysCount}/${stats.totalPlanDays})</button>
+            <div class="grid-3" style="gap:10px; margin-top:4px;">
+              <button class="btn btn-outline btn-sm" id="dash-go-podcasts">🎧 พอดแคสต์ MP3 (4 พาร์ท)</button>
+              <button class="btn btn-outline btn-sm" id="dash-go-flashcards">🃏 Flashcards (${stats.totalFlashcards - stats.masteredFlashcards})</button>
+              <button class="btn btn-outline btn-sm" id="dash-go-planner">📅 แผน 30 วัน (${stats.completedDaysCount}/${stats.totalPlanDays})</button>
             </div>
           </div>
         </div>
@@ -247,6 +248,7 @@ export function renderDashboard(container, { navigate }) {
   container.querySelector('#dash-review-wrong')?.addEventListener('click', () => {
     navigate('exam', { autoMode: 'wrong' });
   });
+  container.querySelector('#dash-go-podcasts')?.addEventListener('click', () => navigate('podcasts'));
   container.querySelector('#dash-go-flashcards')?.addEventListener('click', () => navigate('flashcards'));
   container.querySelector('#dash-go-planner')?.addEventListener('click', () => navigate('planner'));
 

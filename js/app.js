@@ -11,6 +11,7 @@ import { renderExam, stopExamTimer } from './views/exam.js';
 import { renderQBank } from './views/qbank.js';
 import { renderNotes } from './views/notes.js';
 import { renderFlashcards, detachFlashcardKeys } from './views/flashcards.js';
+import { renderPodcasts } from './views/podcasts.js';
 import { renderPlanner } from './views/planner.js';
 import { renderSettings } from './views/settings.js';
 
@@ -39,6 +40,11 @@ const ROUTES = {
     title: 'Flashcards ระบบทบทวนความจำ',
     subtitle: 'พลิกการ์ดทบทวนมาตราสำคัญและข้อยกเว้นกฎหมายได้ทุกวัน',
     render: renderFlashcards
+  },
+  podcasts: {
+    title: 'พอดแคสต์เสียงสรุป (ออกกำลังกาย / ขับรถ)',
+    subtitle: 'เสียงคู่ผู้หญิง-ผู้ชายแบบถาม-ตอบ Active Recall 4 พาร์ทเต็ม ฟังตอนล็อกจอ & โหลด MP3 ได้',
+    render: renderPodcasts
   },
   planner: {
     title: 'ตารางอ่านหนังสือ 30 วัน & Pomodoro',

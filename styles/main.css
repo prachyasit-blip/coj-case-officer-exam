@@ -1565,6 +1565,77 @@ html[data-font="lg"] { font-size: 18px; }
   border-color: var(--success) !important;
 }
 
+/* ==================== PODCAST AUDIO PLAYER ==================== */
+.podcast-player-card {
+  background: linear-gradient(145deg, var(--navy-900) 0%, var(--navy-800) 65%, #1F3560 100%);
+  color: #FFFFFF;
+  border-radius: var(--radius-lg);
+  padding: 24px 26px;
+  border: 1px solid rgba(226, 184, 87, 0.4);
+  box-shadow: var(--shadow-md);
+}
+
+.pod-seek-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.pod-time {
+  font-family: var(--font-heading);
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--gold-400);
+  min-width: 56px;
+  text-align: center;
+}
+
+.pod-range {
+  flex: 1;
+  accent-color: var(--gold-400);
+  height: 6px;
+  cursor: pointer;
+}
+
+.podcast-item {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-app);
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.podcast-item:hover {
+  border-color: var(--gold-500);
+}
+
+.podcast-item.active {
+  border-color: var(--gold-500);
+  background: var(--gold-100);
+}
+
+.chapter-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-app);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition: all 0.15s ease;
+}
+
+.chapter-btn:hover, .chapter-btn.active {
+  border-color: var(--gold-500);
+  background: var(--gold-100);
+}
+
 /* ==================== PRINT-FRIENDLY A4 CHEAT SHEET ==================== */
 @media print {
   .sidebar, .topbar, .mobile-bottom-nav, .tabs, .filter-pills, .btn, .icon-btn, .toast-container, .modal-overlay {
