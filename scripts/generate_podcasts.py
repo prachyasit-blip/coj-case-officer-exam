@@ -302,7 +302,9 @@ def add_spoken(segments, host: str, text: str, pause_after: float = 0.65, intra_
 
 # ==================== DATA LOADER ====================
 def load_all_data():
-    summaries = extract_js_export(DATA_DIR / 'summaries.js', 'SUMMARIES')
+    summaries_p1 = extract_js_export(DATA_DIR / 'summariesPart1.js', 'SUMMARIES_PART1')
+    summaries_p2 = extract_js_export(DATA_DIR / 'summariesPart2.js', 'SUMMARIES_PART2')
+    summaries = summaries_p1 + summaries_p2
     strategy = extract_js_export(DATA_DIR / 'summaries.js', 'TARGET_80_STRATEGY')
     mnemonics = extract_js_export(DATA_DIR / 'summaries.js', 'MNEMONIC_CHEATSHEET')
     tables = extract_js_export(DATA_DIR / 'summaries.js', 'COMPARISON_TABLES')
@@ -315,7 +317,10 @@ def load_all_data():
     q_mastery = extract_js_export(DATA_DIR / 'questionsMastery.js', 'MASTERY_QUESTIONS')
     q_pro = extract_js_export(DATA_DIR / 'questionsPro.js', 'PRO_QUESTIONS')
     q_ccc = extract_js_export(DATA_DIR / 'questionsCivilCode.js', 'CIVIL_CODE_QUESTIONS')
-    questions = q_base + q_extra + q_mastery + q_pro + q_ccc
+    q_dp1 = extract_js_export(DATA_DIR / 'questionsDeepPart1.js', 'DEEP_PART1_QUESTIONS')
+    q_dp2a = extract_js_export(DATA_DIR / 'questionsDeepPart2A.js', 'DEEP_PART2A_QUESTIONS')
+    q_dp2b = extract_js_export(DATA_DIR / 'questionsDeepPart2B.js', 'DEEP_PART2B_QUESTIONS')
+    questions = q_base + q_extra + q_mastery + q_pro + q_ccc + q_dp1 + q_dp2a + q_dp2b
 
     return {
         'summaries': summaries,

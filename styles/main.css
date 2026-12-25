@@ -1636,9 +1636,80 @@ html[data-font="lg"] { font-size: 18px; }
   background: var(--gold-100);
 }
 
+/* ==================== DEEP SUMMARY TOC & CASE EXAMPLES ==================== */
+.summary-toc {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  margin-bottom: 16px;
+}
+
+.summary-toc-title {
+  font-family: var(--font-heading);
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 10px;
+}
+
+.summary-toc-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.toc-chip {
+  padding: 6px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.83rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: left;
+}
+
+.toc-chip:hover {
+  border-color: var(--gold-500);
+  background: var(--gold-100);
+}
+
+.case-example-card {
+  padding: 15px 17px;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--gold-500);
+  background: var(--bg-app);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.case-example-q {
+  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 0.94rem;
+}
+
+.case-example-ans {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--success-bg);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+}
+
+.case-example-reason {
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+
 /* ==================== PRINT-FRIENDLY A4 CHEAT SHEET ==================== */
 @media print {
-  .sidebar, .topbar, .mobile-bottom-nav, .tabs, .filter-pills, .btn, .icon-btn, .toast-container, .modal-overlay {
+  .sidebar, .topbar, .mobile-bottom-nav, .tabs, .filter-pills, .btn, .icon-btn, .toast-container, .modal-overlay, .summary-toc, #sum-search-wrap {
     display: none !important;
   }
   .main-wrapper {
@@ -1648,7 +1719,7 @@ html[data-font="lg"] { font-size: 18px; }
     padding: 0 !important;
     max-width: 100% !important;
   }
-  body, .card, .legal-section, .mnemonic-box, .mental-model-box, .number-card, .flow-step, .law-card {
+  body, .card, .legal-section, .mnemonic-box, .mental-model-box, .number-card, .flow-step, .law-card, .case-example-card {
     background: #FFFFFF !important;
     color: #111111 !important;
     box-shadow: none !important;

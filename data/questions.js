@@ -2,6 +2,9 @@ import { EXTRA_QUESTIONS } from './questionsExtra.js';
 import { MASTERY_QUESTIONS } from './questionsMastery.js';
 import { PRO_QUESTIONS } from './questionsPro.js';
 import { CIVIL_CODE_QUESTIONS } from './questionsCivilCode.js';
+import { DEEP_PART1_QUESTIONS } from './questionsDeepPart1.js';
+import { DEEP_PART2A_QUESTIONS } from './questionsDeepPart2A.js';
+import { DEEP_PART2B_QUESTIONS } from './questionsDeepPart2B.js';
 
 const BASE_QUESTIONS = [
   // ================= 1. รัฐธรรมนูญ 2560 (8 ข้อ) =================
@@ -915,4 +918,13 @@ const BASE_QUESTIONS = [
   }
 ];
 
-export const QUESTIONS = [...BASE_QUESTIONS, ...EXTRA_QUESTIONS, ...MASTERY_QUESTIONS, ...PRO_QUESTIONS, ...CIVIL_CODE_QUESTIONS];
+export const QUESTIONS = [
+  ...BASE_QUESTIONS,
+  ...EXTRA_QUESTIONS,
+  ...MASTERY_QUESTIONS,
+  ...PRO_QUESTIONS,
+  ...CIVIL_CODE_QUESTIONS,
+  ...DEEP_PART1_QUESTIONS,
+  ...DEEP_PART2A_QUESTIONS,
+  ...DEEP_PART2B_QUESTIONS
+];

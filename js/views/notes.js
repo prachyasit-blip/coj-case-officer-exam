@@ -22,6 +22,7 @@ import {
 export function renderNotes(container, { params = {}, navigate }) {
   let activeTab = 'summaries'; // summaries | lookup | mnemonics | tables | numbers | my-notes
   let activeSubjectId = params.subjectId || SUMMARIES[0].subjectId;
+  let summarySearch = '';
   let lookupQuery = '';
   let lookupSubject = 'all';
   let isSpeaking = false;
@@ -127,6 +128,7 @@ export function renderNotes(container, { params = {}, navigate }) {
       const currentSub = getSubjectById(currentSummary.subjectId);
       const isRead = !!state.readSummaries[currentSummary.id];
       const subQCount = getAllQuestions().filter(q => q.subjectId === currentSummary.subjectId).length;
+      const totalPoints = currentSummary.sections.reduce((acc, s) => acc + s.points.length, 0);
 
       bodyHtml = `
         <div class="stack-md">
@@ -147,6 +149,7 @@ export function renderNotes(container, { params = {}, navigate }) {
               <div>
                 <div class="row-wrap" style="gap:8px; margin-bottom:6px;">
                   <span class="badge" style="background:${currentSub.color}18; color:${currentSub.color};">${currentSub.icon} ${escapeHtml(currentSub.shortName)}</span>
+                  <span class="badge badge-gold">📚 ${currentSummary.sections.length} หัวข้อ • ${totalPoints} ประเด็นหลัก</span>
                   <span class="badge">⏱️ อ่านประมาณ ${currentSummary.readMinutes} นาที</span>
                   ${isRead ? '<span class="badge badge-success">✓ อ่านจบแล้ว</span>' : ''}
                 </div>
@@ -193,18 +196,50 @@ export function renderNotes(container, { params = {}, navigate }) {
               </div>
             ` : ''}
 
-            <h3 class="card-title" style="font-size:1rem; margin-bottom:10px;">📜 เนื้อหาหลักและมาตราที่ออกสอบบ่อย</h3>
-            ${currentSummary.sections.map(sec => `
-              <div class="legal-section">
-                <h4>${escapeHtml(sec.heading)}</h4>
-                <ul>
-                  ${sec.points.map(pt => `<li>${escapeHtml(pt)}</li>`).join('')}
-                </ul>
+            <div class="summary-toc">
+              <div class="summary-toc-title">📑 สารบัญข้ามหัวข้อด่วนในวิชานี้</div>
+              <div class="summary-toc-grid">
+                ${currentSummary.sections.map((sec, idx) => `
+                  <button type="button" class="toc-chip" data-jump-to="sum-sec-${idx}">${escapeHtml(sec.heading)}</button>
+                `).join('')}
+                ${currentSummary.examples?.length ? `<button type="button" class="toc-chip" data-jump-to="sum-examples">⚖️ ตัวอย่างคดีตุ๊กตา (${currentSummary.examples.length})</button>` : ''}
+                ${currentSummary.traps?.length ? `<button type="button" class="toc-chip" data-jump-to="sum-traps">⚠️ กับดักข้อสอบ (${currentSummary.traps.length})</button>` : ''}
               </div>
-            `).join('')}
+            </div>
+
+            <div id="sum-search-wrap" class="row-between" style="gap:12px; margin-bottom:12px; flex-wrap:wrap;">
+              <h3 class="card-title" style="font-size:1rem;">📜 เนื้อหาหลักและมาตราที่ออกสอบครบถ้วน</h3>
+              <input id="sum-inline-search" class="input" style="max-width:340px;" value="${escapeHtml(summarySearch)}" placeholder="🔍 ค้นหาคำ/มาตราในสรุปวิชานี้...">
+            </div>
+
+            <div id="sum-sections-list">
+              ${currentSummary.sections.map((sec, idx) => `
+                <div class="legal-section" id="sum-sec-${idx}" data-sec-idx="${idx}">
+                  <h4>${escapeHtml(sec.heading)}</h4>
+                  <ul>
+                    ${sec.points.map(pt => `<li>${escapeHtml(pt)}</li>`).join('')}
+                  </ul>
+                </div>
+              `).join('')}
+            </div>
+
+            ${currentSummary.examples?.length ? `
+              <div id="sum-examples" style="margin-top:20px;">
+                <h3 class="card-title" style="font-size:1rem; margin-bottom:10px;">⚖️ ตัวอย่างคดีตุ๊กตาจริง & แนววินิจฉัยในห้องสอบ (${currentSummary.examples.length} กรณี)</h3>
+                <div class="stack-sm">
+                  ${currentSummary.examples.map((ex, idx) => `
+                    <div class="case-example-card">
+                      <div class="case-example-q">📌 กรณีศึกษาที่ ${idx + 1}: ${escapeHtml(ex.case)}</div>
+                      <div class="case-example-ans"><strong>✅ คำตอบ/แนววินิจฉัย:</strong> ${escapeHtml(ex.answer)}</div>
+                      <div class="case-example-reason">📜 <strong>หลักกฎหมาย:</strong> ${escapeHtml(ex.reason)}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
 
             ${currentSummary.traps?.length ? `
-              <div style="margin-top:18px;">
+              <div id="sum-traps" style="margin-top:20px;">
                 <h3 class="card-title" style="font-size:1rem; margin-bottom:10px;">⚠️ กับดักข้อสอบที่คนส่วนใหญ่มักจำสลับ (❌ ผิด vs ✅ ถูก)</h3>
                 <div class="stack-sm">
                   ${currentSummary.traps.map(t => `
@@ -396,7 +431,23 @@ export function renderNotes(container, { params = {}, navigate }) {
     container.querySelectorAll('[data-sum-sub]').forEach(btn => {
       btn.addEventListener('click', () => {
         activeSubjectId = btn.dataset.sumSub;
+        summarySearch = '';
         render();
+      });
+    });
+
+    container.querySelectorAll('[data-jump-to]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = container.querySelector(`#${btn.dataset.jumpTo}`);
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+
+    container.querySelector('#sum-inline-search')?.addEventListener('input', (e) => {
+      summarySearch = e.target.value.trim().toLowerCase();
+      container.querySelectorAll('#sum-sections-list .legal-section').forEach(secEl => {
+        const text = secEl.textContent.toLowerCase();
+        secEl.style.display = !summarySearch || text.includes(summarySearch) ? '' : 'none';
       });
     });
 
