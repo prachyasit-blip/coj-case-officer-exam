@@ -60,8 +60,8 @@ const ROUTES = {
     render: renderFinalPrep
   },
   planner: {
-    title: 'ตารางอ่านหนังสือ 30 วัน & Pomodoro',
-    subtitle: 'วางแผนเตรียมสอบทีละขั้นพร้อมนาฬิกาจับเวลาโฟกัส',
+    title: 'ไกด์ไลน์ 3 ชม./วัน • ตารางอ่าน-ทำข้อสอบ & Pomodoro',
+    subtitle: 'สูตรทองวันละ 3 ชม. (60-60-60) ตารางรายวันครบ 30 วัน (พร้อมซ้อม Set A/B/C) และนาฬิกาจับเวลาโฟกัส',
     render: renderPlanner
   },
   settings: {

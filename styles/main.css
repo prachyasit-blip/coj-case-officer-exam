@@ -2270,6 +2270,45 @@ mark.hl {
   border: 1px dashed var(--border-strong);
 }
 
+/* ==================== 3-HOUR STUDY GUIDELINE & BLOCKS ==================== */
+.guideline-block {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+}
+
+.plan-time-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+}
+
+.plan-block-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.plan-block-slot {
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  min-width: 122px;
+  font-size: 0.82rem;
+}
+
+.plan-block-text {
+  color: var(--text-secondary);
+  flex: 1;
+}
+
 /* Floating +XP Popups */
 .rpg-float-host {
   position: fixed;

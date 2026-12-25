@@ -1140,6 +1140,23 @@ export function renderExam(container, { params = {}, navigate }) {
       showToast('ยังไม่มีข้อที่ตอบผิดซ้ำ ≥ 2 ครั้ง!');
       renderSetup();
     }
+  } else if (params.autoMode === 'curatedA' || params.autoMode === 'curatedB' || params.autoMode === 'curatedC') {
+    const letter = params.autoMode.slice(-1);
+    startSession({
+      label: `📄 ชุดเก็งสอบจริง Set ${letter} (100 ข้อ: หมวด 1=40 / หมวด 2=60 • 180 นาที)`,
+      mode: 'official',
+      questions: buildCuratedMockSet(letter),
+      instantFeedback: false,
+      timeLimitSec: 180 * 60
+    });
+  } else if (params.autoMode === 'official100') {
+    startSession({
+      label: 'สอบจำลองสัดส่วนจริงชุดใหญ่ ภาค ข. 200 คะแนน (100 ข้อ: หมวด 1=40 / หมวด 2=60)',
+      mode: 'official',
+      questions: buildProportionalExamQuestions(100),
+      instantFeedback: false,
+      timeLimitSec: 180 * 60
+    });
   } else if (params.autoMode === 'official50') {
     startSession({
       label: 'สอบจำลองสัดส่วนจริง ภาค ข. 200 คะแนน (50 ข้อ: หมวด 1=20 / หมวด 2=30)',

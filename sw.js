@@ -1,4 +1,4 @@
-const CACHE_NAME = 'coj-exam-prep-v10';
+const CACHE_NAME = 'coj-exam-prep-v11';
 const ASSETS = [
   './',
   './index.html',
