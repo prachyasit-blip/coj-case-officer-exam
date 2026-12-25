@@ -55,7 +55,7 @@ function hydrateSrsInPlace(st) {
 }
 
 function defaultExamDate() {
-  return '2027-01-16';
+  return '2027-01-09';
 }
 
 function createInitialState() {
@@ -112,6 +112,14 @@ function loadState() {
     }
     const parsed = JSON.parse(raw);
     const merged = { ...createInitialState(), ...parsed };
+    // Auto-migrate previously estimated Jan 16/23/30 dates to official confirmed Jan 9, 2570
+    if (
+      !merged.migratedExamDate20270109 &&
+      ['2027-01-16', '2027-01-23', '2027-01-30'].includes(merged.examDate)
+    ) {
+      merged.examDate = '2027-01-09';
+      merged.migratedExamDate20270109 = true;
+    }
     updateStreakInPlace(merged);
     hydrateSrsInPlace(merged);
     ensureRpgState(merged);

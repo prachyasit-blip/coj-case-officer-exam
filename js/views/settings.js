@@ -16,11 +16,9 @@ export function renderSettings(container) {
         <div class="card">
           <h3 class="card-title" style="margin-bottom:14px;">🎯 ตั้งค่าเป้าหมายวันสอบ (เลือกด่วนหรือระบุเอง)</h3>
           <div class="row-wrap" style="margin-bottom:14px;">
-            <span style="font-size:0.86rem; color:var(--text-muted);">วันเสาร์ที่คาดการณ์ (ม.ค. 2570):</span>
-            <button type="button" class="pill ${state.examDate === '2027-01-16' ? 'active' : ''}" data-preset-date="2027-01-16">เสาร์ 16 ม.ค. 2570</button>
-            <button type="button" class="pill ${state.examDate === '2027-01-23' ? 'active' : ''}" data-preset-date="2027-01-23">เสาร์ 23 ม.ค. 2570</button>
-            <button type="button" class="pill ${state.examDate === '2027-01-30' ? 'active' : ''}" data-preset-date="2027-01-30">เสาร์ 30 ม.ค. 2570</button>
-            <button type="button" class="pill ${!state.examDate ? 'active' : ''}" data-preset-date="">รอประกาศวันสอบ</button>
+            <span style="font-size:0.86rem; color:var(--text-muted);">วันสอบจริง (ประกาศแล้ว):</span>
+            <button type="button" class="pill ${state.examDate === '2027-01-09' ? 'active' : ''}" data-preset-date="2027-01-09">📢 เสาร์ 9 ม.ค. 2570 (วันสอบจริง!)</button>
+            <button type="button" class="pill ${!state.examDate ? 'active' : ''}" data-preset-date="">ไม่ระบุวันสอบ</button>
           </div>
           <form id="settings-form">
             <div class="grid-2">

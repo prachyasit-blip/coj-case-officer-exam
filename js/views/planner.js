@@ -8,7 +8,7 @@ import {
   updateSettings,
   computeAnalytics
 } from '../storage.js';
-import { escapeHtml, formatSeconds, formatThaiDate, showToast } from '../utils.js';
+import { escapeHtml, formatSeconds, formatThaiDate, getTodayKey, showToast } from '../utils.js';
 
 let pomoInterval = null;
 let pomoState = {
@@ -35,10 +35,15 @@ function getDaysUntilExam(examDateStr) {
   return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
 }
 
-function getDayCalendarLabel(dayNum) {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() + (dayNum - 1));
+function getDayCalendarLabel(dayNum, dateStr) {
+  let d;
+  if (dateStr) {
+    d = new Date(dateStr + 'T00:00:00');
+  } else {
+    d = new Date();
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() + (dayNum - 1));
+  }
   return d.toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
@@ -109,7 +114,7 @@ export function renderPlanner(container, { params = {}, navigate }) {
               ${state.dailyGoalMinutes !== 180
                 ? `<button class="btn btn-gold" id="btn-set-goal-180">🎯 ตั้งเป้ารายวันเป็น 180 นาที (3 ชม./วัน)</button>`
                 : `<span class="badge badge-success" style="padding:8px 14px; font-size:0.9rem;">✅ เป้ารายวันของคุณคือ 180 นาที (3 ชม.) แล้ว!</span>`}
-              <button class="btn btn-outline" id="btn-guide-to-schedule" style="background:rgba(255,255,255,0.12); color:#fff;">📅 ดูตารางรายวัน 30 วัน →</button>
+              <button class="btn btn-outline" id="btn-guide-to-schedule" style="background:rgba(255,255,255,0.12); color:#fff;">📅 ดูตารางโค้งสุดท้าย 15 วัน →</button>
             </div>
           </div>
 
@@ -161,9 +166,9 @@ export function renderPlanner(container, { params = {}, navigate }) {
                 ${STUDY_GUIDELINE_3H.nightBeforeChecklist.map(c => `<li>${escapeHtml(c)}</li>`).join('')}
               </ul>
               <div class="tip-callout">
-                💡 <strong>หมายเหตุเรื่องวันสอบ (16 / 23 / 30 ม.ค. 70):</strong>
-                <br>• แผน <strong>วันที่ 1–21</strong> ออกแบบให้เก็บครบ 8 วิชา + ซ้อมใหญ่ Set A/B/C ทันสอบวันเสาร์ที่ <strong>16 ม.ค.</strong> พอดี!
-                <br>• หากประกาศสอบจริงเป็น <strong>23 หรือ 30 ม.ค.</strong> ให้เดินต่อ <strong>ระยะที่ 4 (วันที่ 22–30)</strong> เป็นสัปดาห์โบนัสดันคะแนนทะลุ 90% และซ้อมสัมภาษณ์ ภาค ค. ล่วงหน้าได้เลย!
+                📢 <strong>วันสอบจริงประกาศแล้ว: วันเสาร์ที่ 9 มกราคม 2570!</strong>
+                <br>• แผนเร่งด่วน <strong>15 วัน (25 ธ.ค. 69 – 8 ม.ค. 70)</strong> ปรับให้เก็บครบ 8 วิชา + 8 บอส + ซ้อมใหญ่ Set A/B/C (300 ข้อไม่ซ้ำ) จบทันคืนก่อนสอบเป๊ะ!
+                <br>• หลังสอบ ภาค ข. เสร็จวันที่ 9 ม.ค. 70 ให้กดไปซ้อม <button class="btn btn-outline btn-sm" id="btn-guide-interview" style="margin-left:4px;">🎤 ติวสัมภาษณ์ ภาค ค. (100 คะแนน)</button> รอประกาศผลได้เลย!
               </div>
             </section>
           </div>
@@ -183,9 +188,9 @@ export function renderPlanner(container, { params = {}, navigate }) {
           <div class="card">
             <div class="row-between" style="margin-bottom:10px; flex-wrap:wrap; gap:10px;">
               <div>
-                <h3 class="card-title">📅 ตารางอ่าน & ทำข้อสอบวันละ 3 ชม. (แยกชม.ที่ 1 / ชม.ที่ 2 / ชม.ที่ 3 ชัดเจน!)</h3>
+                <h3 class="card-title">📅 ตารางเร่งด่วน 15 วันพิชิตวันสอบจริง 9 ม.ค. 2570 (วันละ 3 ชม. แยกชม.ที่ 1 / 2 / 3 ชัดเจน!)</h3>
                 <p style="font-size:0.85rem; color:var(--text-muted); margin-top:2px;">
-                  ติ๊กช่องหน้าวันเมื่อทำครบเพื่อรับ <strong>+60 XP / +30 เหรียญ</strong> • วันที่ 1–21 พร้อมสอบ 16 ม.ค. | วันที่ 22–30 โบนัสกรณีสอบ 23/30 ม.ค.
+                  ติ๊กช่องหน้าวันเมื่อทำครบเพื่อรับ <strong>+60 XP / +30 เหรียญ</strong> • 25 ธ.ค. 69 – 8 ม.ค. 70 ครบ 8 วิชา + 8 บอส + ซ้อมใหญ่ Set A/B/C พร้อมสอบเช้า 9 ม.ค. 70!
                 </p>
               </div>
               <div class="row-wrap" style="gap:8px;">
@@ -200,11 +205,10 @@ export function renderPlanner(container, { params = {}, navigate }) {
               <div class="progress-fill" style="width:${planPct}%; background:var(--success);"></div>
             </div>
             <div class="filter-pills">
-              <button class="pill ${phaseFilter === 'all' ? 'active' : ''}" data-phase-filter="all">ทุกช่วง (30 วัน)</button>
-              <button class="pill ${phaseFilter === 'phase-1' ? 'active' : ''}" data-phase-filter="phase-1">ระยะ 1: หมวด 1 (วัน 1–6)</button>
-              <button class="pill ${phaseFilter === 'phase-2' ? 'active' : ''}" data-phase-filter="phase-2">ระยะ 2: หมวด 2 ครบ 4 ขา (วัน 7–15)</button>
-              <button class="pill ${phaseFilter === 'phase-3' ? 'active' : ''}" data-phase-filter="phase-3">ระยะ 3: ซ้อมใหญ่ Set A/B/C (วัน 16–21)</button>
-              <button class="pill ${phaseFilter === 'phase-4' ? 'active' : ''}" data-phase-filter="phase-4">ระยะ 4: โบนัส 90%+ & ภาค ค. (วัน 22–30)</button>
+              <button class="pill ${phaseFilter === 'all' ? 'active' : ''}" data-phase-filter="all">ทุกช่วง (15 วัน)</button>
+              <button class="pill ${phaseFilter === 'phase-1' ? 'active' : ''}" data-phase-filter="phase-1">ระยะ 1: หมวด 1 (25–27 ธ.ค.)</button>
+              <button class="pill ${phaseFilter === 'phase-2' ? 'active' : ''}" data-phase-filter="phase-2">ระยะ 2: หมวด 2 ครบ 4 ขา (28 ธ.ค.–2 ม.ค.)</button>
+              <button class="pill ${phaseFilter === 'phase-3' ? 'active' : ''}" data-phase-filter="phase-3">ระยะ 3: ซ้อมใหญ่ Set A/B/C (3–8 ม.ค.)</button>
             </div>
           </div>
 
@@ -225,7 +229,8 @@ export function renderPlanner(container, { params = {}, navigate }) {
                     const done = !!state.completedPlanDays[String(d.day)];
                     const sub = getSubjectById(d.subjectId);
                     const boss = bossBySub.get(d.subjectId);
-                    const calLabel = getDayCalendarLabel(d.day);
+                    const calLabel = getDayCalendarLabel(d.day, d.dateStr);
+                    const isToday = d.dateStr && d.dateStr === getTodayKey();
                     const hrsLabel = d.targetMinutes >= 60
                       ? `${(d.targetMinutes / 60).toFixed(d.targetMinutes % 60 === 0 ? 0 : 1)} ชม. (${d.targetMinutes} น.)`
                       : `${d.targetMinutes} น.`;
@@ -248,7 +253,7 @@ export function renderPlanner(container, { params = {}, navigate }) {
                         <div style="flex:1;">
                           <div class="row-between" style="margin-bottom:6px; flex-wrap:wrap; gap:6px;">
                             <div class="row-wrap" style="gap:8px; align-items:center;">
-                              <span class="badge badge-gold">วันที่ ${d.day} (${escapeHtml(calLabel)})</span>
+                              <span class="badge ${isToday ? 'badge-danger' : 'badge-gold'}">${isToday ? '📍 วันนี้! ' : ''}วันที่ ${d.day} (${escapeHtml(calLabel)})</span>
                               <strong style="${done ? 'text-decoration:line-through; opacity:0.75;' : ''}">${escapeHtml(d.title)}</strong>
                             </div>
                             <div class="row-wrap" style="gap:6px;">
@@ -340,7 +345,7 @@ export function renderPlanner(container, { params = {}, navigate }) {
                 </div>
                 <div style="margin-top:8px;">
                   <div class="row-between" style="font-size:0.9rem; margin-bottom:6px;">
-                    <span>ความคืบหน้าแผน 30 วัน</span>
+                    <span>ความคืบหน้าแผน 15 วัน</span>
                     <strong>${stats.completedDaysCount} / ${stats.totalPlanDays} วัน (${planPct}%)</strong>
                   </div>
                   <div class="progress-track"><div class="progress-fill" style="width:${planPct}%; background:var(--success);"></div></div>
@@ -365,7 +370,7 @@ export function renderPlanner(container, { params = {}, navigate }) {
       <div class="stack-md">
         <div class="tabs">
           <button class="tab-btn ${activeTab === 'guideline' ? 'active' : ''}" data-plan-tab="guideline">🧭 ไกด์ไลน์ 3 ชม./วัน & กฎห้องสอบ</button>
-          <button class="tab-btn ${activeTab === 'schedule' ? 'active' : ''}" data-plan-tab="schedule">📅 ตารางอ่าน-ทำข้อสอบ 30 วัน (${stats.completedDaysCount}/${stats.totalPlanDays})</button>
+          <button class="tab-btn ${activeTab === 'schedule' ? 'active' : ''}" data-plan-tab="schedule">📅 ตารางโค้งสุดท้าย 15 วัน (${stats.completedDaysCount}/${stats.totalPlanDays})</button>
           <button class="tab-btn ${activeTab === 'pomodoro' ? 'active' : ''}" data-plan-tab="pomodoro">🍅 นาฬิกาโฟกัส 60 นาที (${stats.todayMinutes}/${state.dailyGoalMinutes} น.)</button>
         </div>
         ${tabBody}
@@ -389,6 +394,7 @@ export function renderPlanner(container, { params = {}, navigate }) {
     container.querySelector('#btn-set-goal-180-top')?.addEventListener('click', handleSet180);
     container.querySelector('#btn-set-goal-180-pomo')?.addEventListener('click', handleSet180);
     container.querySelector('#btn-guide-to-schedule')?.addEventListener('click', () => { activeTab = 'schedule'; render(); });
+    container.querySelector('#btn-guide-interview')?.addEventListener('click', () => navigate('finalprep', { tab: 'interview' }));
     container.querySelector('#btn-print-plan')?.addEventListener('click', () => window.print());
 
     container.querySelectorAll('[data-phase-filter]').forEach(btn => {
