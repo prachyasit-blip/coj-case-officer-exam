@@ -6,6 +6,7 @@ import { DEEP_PART1_QUESTIONS } from './questionsDeepPart1.js';
 import { DEEP_PART2A_QUESTIONS } from './questionsDeepPart2A.js';
 import { DEEP_PART2B_QUESTIONS } from './questionsDeepPart2B.js';
 import { MASTER500_QUESTIONS } from './questionsMaster500.js';
+import { MASTER600_QUESTIONS } from './questionsMaster600.js';
 
 const BASE_QUESTIONS = [
   // ================= 1. รัฐธรรมนูญ 2560 (8 ข้อ) =================
@@ -928,5 +929,6 @@ export const QUESTIONS = [
   ...DEEP_PART1_QUESTIONS,
   ...DEEP_PART2A_QUESTIONS,
   ...DEEP_PART2B_QUESTIONS,
-  ...MASTER500_QUESTIONS
+  ...MASTER500_QUESTIONS,
+  ...MASTER600_QUESTIONS
 ];

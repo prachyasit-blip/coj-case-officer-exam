@@ -2192,6 +2192,84 @@ mark.hl {
   border-bottom-color: #4ADE80;
 }
 
+/* ==================== CONFIDENCE BAR, CRAM SHEET & PAIRS ==================== */
+.confidence-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+}
+
+.cram-num-row {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-app);
+  border: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cram-num-val {
+  font-family: var(--font-heading);
+  font-size: 1rem;
+  color: var(--gold-600);
+}
+
+[data-theme="dark"] .cram-num-val {
+  color: var(--gold-400);
+}
+
+.pair-compare-grid {
+  gap: 12px;
+}
+
+.pair-col {
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-app);
+}
+
+.pair-left {
+  border-top: 3px solid #2563EB;
+}
+
+.pair-right {
+  border-top: 3px solid #EA580C;
+}
+
+.pair-col-head {
+  font-weight: 700;
+  font-size: 0.94rem;
+  margin-bottom: 8px;
+  color: var(--text-primary);
+}
+
+.pair-col ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+
+.pair-mini-quiz {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border-strong);
+}
+
 /* Floating +XP Popups */
 .rpg-float-host {
   position: fixed;

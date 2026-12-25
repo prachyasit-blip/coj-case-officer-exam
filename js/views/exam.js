@@ -13,6 +13,7 @@ import {
   addExamHistory,
   markDailyCompleted,
   buildProportionalExamQuestions,
+  buildCuratedMockSet,
   buildDailyDrillQuestions,
   useRpgInventoryItem,
   recordBossVictory
@@ -63,8 +64,49 @@ export function renderExam(container, { params = {}, navigate }) {
 
   function renderSetup(prefillSubject = 'all', prefillCount = '30', prefillInstant = false) {
     stopExamTimer();
+    const getSetBest = (letter) => {
+      const tag = `ชุดเก็งสอบจริง Set ${letter}`;
+      const hits = (state.examHistory || []).filter(h => (h.label || '').includes(tag));
+      if (!hits.length) return null;
+      return Math.max(...hits.map(h => h.percent || 0));
+    };
+    const bestA = getSetBest('A');
+    const bestB = getSetBest('B');
+    const bestC = getSetBest('C');
+
     container.innerHTML = `
       <div class="stack-md">
+        <!-- Curated 3 Full 100-Q Dress-Rehearsal Mock Sets -->
+        <div class="card" style="border-top: 4px solid var(--navy-900); background: linear-gradient(135deg, var(--bg-surface) 0%, var(--gold-100) 100%);">
+          <div class="row-between" style="margin-bottom:8px;">
+            <div>
+              <div class="badge badge-gold" style="margin-bottom:6px;">🏆 โหมดซ้อมใหญ่ 100 ข้อ 180 นาที (สไตล์สนามสอบจริง ม.ราชภัฏสวนดุสิต)</div>
+              <h3 class="card-title">📄 ชุดข้อสอบเก็งสอบจริง 3 ชุดไม่ซ้ำกัน (Set A / B / C = 300 ข้อ) + ชันสูตรกระดาษคำตอบ</h3>
+            </div>
+          </div>
+          <p style="font-size:0.88rem; color:var(--text-secondary); margin-bottom:14px;">
+            สัดส่วนเป๊ะ <strong>หมวดที่ 1 = 40 ข้อ (80 คะแนน) + หมวดที่ 2 = 60 ข้อ (120 คะแนน)</strong> พร้อมจับเวลาต่อข้อ, ปุ่มติ๊กความมั่นใจ (มั่นใจ/ลังเล/เดา) และรายงานชันสูตรจุดบอดหลังส่งกระดาษคำตอบ!
+          </p>
+          <div class="grid-3">
+            ${[
+              { letter: 'A', title: 'ชุดเก็งสอบจริง Set A', sub: '100 ข้อ (40+60) • 180 นาที', best: bestA },
+              { letter: 'B', title: 'ชุดเก็งสอบจริง Set B', sub: '100 ข้อ (40+60) • 180 นาที', best: bestB },
+              { letter: 'C', title: 'ชุดเก็งสอบจริง Set C', sub: '100 ข้อ (40+60) • 180 นาที', best: bestC }
+            ].map(s => `
+              <div class="card" style="padding:14px; background:var(--bg-surface);">
+                <div class="row-between" style="margin-bottom:4px;">
+                  <strong>📄 ${s.title}</strong>
+                  ${s.best !== null ? `<span class="badge ${s.best >= 80 ? 'badge-success' : 'badge-gold'}">สูงสุด ${s.best}%</span>` : `<span class="badge">ยังไม่เคยซ้อม</span>`}
+                </div>
+                <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:10px;">${s.sub}</div>
+                <button class="btn ${s.best !== null ? 'btn-outline' : 'btn-gold'} btn-sm" style="width:100%;" data-start-curated="${s.letter}">
+                  ${s.best !== null ? '🔄 ซ้อม Set ' + s.letter + ' อีกรอบ' : '🚀 เริ่มซ้อม Set ' + s.letter}
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
         <div class="grid-2">
           <div class="card" style="border-top: 4px solid var(--gold-500);">
             <div class="badge badge-gold" style="margin-bottom:10px;">สัดส่วนจริง ภาค ข. 200 คะแนน (หมวด 1 = 40% / หมวด 2 = 60%)</div>
@@ -196,6 +238,20 @@ export function renderExam(container, { params = {}, navigate }) {
         ` : ''}
       </div>
     `;
+
+    container.querySelectorAll('[data-start-curated]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const letter = btn.dataset.startCurated;
+        const qs = buildCuratedMockSet(letter);
+        startSession({
+          label: `📄 ชุดเก็งสอบจริง Set ${letter} (100 ข้อ: หมวด 1=40 / หมวด 2=60 • 180 นาที)`,
+          mode: 'official',
+          questions: qs,
+          instantFeedback: false,
+          timeLimitSec: 180 * 60
+        });
+      });
+    });
 
     container.querySelector('#start-official-50')?.addEventListener('click', () => {
       startSession({
@@ -376,6 +432,8 @@ export function renderExam(container, { params = {}, navigate }) {
       elapsedSec: 0,
       currentIndex: 0,
       answers: {}, // index -> optionIndex
+      confidence: {}, // index -> 'sure' | 'unsure' | 'guess'
+      timeSpentByQ: {}, // index -> seconds spent on this question
       flagged: new Set(),
       submitted: false,
       skillsAllowed,
@@ -404,6 +462,7 @@ export function renderExam(container, { params = {}, navigate }) {
         return;
       }
       session.elapsedSec += 1;
+      session.timeSpentByQ[session.currentIndex] = (session.timeSpentByQ[session.currentIndex] || 0) + 1;
       if (session.timeLimitSec > 0) {
         session.remainingSec -= 1;
         if (session.remainingSec <= 0) {
@@ -626,6 +685,23 @@ export function renderExam(container, { params = {}, navigate }) {
               }).join('')}
             </div>
 
+            ${!session.submitted ? `
+              <div class="confidence-bar">
+                <span style="font-size:0.8rem; color:var(--text-muted); font-weight:600;">ระดับความมั่นใจข้อนี้ (ใช้ชันสูตรหลังส่ง):</span>
+                <div class="row-wrap" style="gap:6px;">
+                  ${[
+                    { k: 'sure', label: '💪 มั่นใจชัวร์' },
+                    { k: 'unsure', label: '🤔 ลังเล 2 ช้อยส์' },
+                    { k: 'guess', label: '🎲 เดา' }
+                  ].map(c => `
+                    <button type="button" class="pill ${session.confidence[session.currentIndex] === c.k ? 'active' : ''}" data-conf-val="${c.k}" style="padding:4px 10px; font-size:0.78rem;">
+                      ${c.label}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+
             ${showExplain ? `
               <div class="explanation-box">
                 <div class="row-between">
@@ -726,6 +802,18 @@ export function renderExam(container, { params = {}, navigate }) {
         showToast('🧪 ฟื้นพลังใจ +1 ❤️ แล้ว!');
         renderActiveQuestion();
       }
+    });
+
+    container.querySelectorAll('[data-conf-val]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.confVal;
+        if (session.confidence[session.currentIndex] === val) {
+          delete session.confidence[session.currentIndex];
+        } else {
+          session.confidence[session.currentIndex] = val;
+        }
+        renderActiveQuestion();
+      });
     });
 
     container.querySelectorAll('[data-opt-index]').forEach(btn => {
@@ -857,6 +945,36 @@ export function renderExam(container, { params = {}, navigate }) {
     const hit80 = percent >= 80;
     const passed = percent >= 60;
 
+    // Forensic Autopsy Calculations
+    const avgSecPerQ = total > 0 ? Math.round((session.elapsedSec || 0) / total) : 0;
+    const slowQs = [];
+    const blindSpots = []; // confident 'sure' but got it WRONG!
+    const confStats = {
+      sure: { right: 0, wrong: 0 },
+      unsure: { right: 0, wrong: 0 },
+      guess: { right: 0, wrong: 0 }
+    };
+    session.questions.forEach((q, idx) => {
+      const isRight = session.answers[idx] === q.answerIndex;
+      const sec = session.timeSpentByQ?.[idx] || 0;
+      if (sec >= 120) slowQs.push({ idx, sec, q });
+      const c = session.confidence?.[idx];
+      if (c && confStats[c]) {
+        if (isRight) confStats[c].right += 1;
+        else confStats[c].wrong += 1;
+        if (c === 'sure' && !isRight) blindSpots.push({ idx, q });
+      }
+    });
+    const rankForecast = est200 >= 170
+      ? '💎 ระดับท็อป 1% — มีโอกาสสูงมากที่จะขึ้นบัญชีลำดับต้นๆ และบรรจุรอบแรก!'
+      : est200 >= 160
+        ? '🏆 ถึงเป้าหมาย 80%+ แล้ว! รักษาจังหวะและเก็บจุดบอดให้ทะลุ 170+/200!'
+        : est200 >= 120
+          ? '👍 ผ่านเกณฑ์ 60% แล้ว แต่ต้องอุดรอยรั่วในหมวดที่ต่ำกว่า 80% ให้แน่นขึ้น'
+          : '💪 ยังต่ำกว่าเกณฑ์ 60% — แนะนำกลับไปอ่านสรุปไฮไลท์สีและลุยคิว SRS ทันที';
+
+    const totalConfTagged = confStats.sure.right + confStats.sure.wrong + confStats.unsure.right + confStats.unsure.wrong + confStats.guess.right + confStats.guess.wrong;
+
     const bossOutcomeHtml = session.boss && session.bossState ? `
       <div class="card" style="border-left:5px solid ${session.bossState.outcome === 'victory' ? 'var(--success)' : 'var(--danger)'}; background:${session.bossState.outcome === 'victory' ? 'var(--success-bg)' : 'var(--danger-bg)'};">
         <div class="row-between">
@@ -893,6 +1011,40 @@ export function renderExam(container, { params = {}, navigate }) {
           <div class="row-wrap">
             <button class="btn btn-gold" id="res-review-all">🔍 ตรวจเฉลยทีละข้อ</button>
             <button class="btn btn-outline" id="res-new-exam" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.3);">สอบชุดใหม่</button>
+          </div>
+        </div>
+
+        <div class="card" style="border-left:4px solid #7C3AED;">
+          <div class="row-between" style="margin-bottom:10px;">
+            <h3 class="card-title">🩺 รายงานชันสูตรกระดาษคำตอบ (Forensic Exam Autopsy)</h3>
+            <span class="badge badge-gold">เฉลี่ย ${avgSecPerQ} วินาที/ข้อ (เกณฑ์ 100 ข้อ/3 ชม. = 108 วิ/ข้อ)</span>
+          </div>
+          <div class="tip-callout" style="margin-bottom:12px;">🎯 <strong>ประเมินโอกาสสอบติดจากคะแนนชุดนี้:</strong> ${rankForecast}</div>
+          <div class="grid-3" style="gap:10px;">
+            <div class="subject-row">
+              <strong>⏱️ การบริหารเวลา</strong>
+              <div style="font-size:0.86rem; color:var(--text-secondary);">
+                ใช้เวลารวม ${formatSeconds(session.elapsedSec)} • เฉลี่ย <strong>${avgSecPerQ} วิ/ข้อ</strong>
+                ${slowQs.length > 0 ? `<br><span style="color:var(--danger);">⚠️ มี ${slowQs.length} ข้อที่ใช้เวลาเกิน 2 นาที (ข้อ ${slowQs.map(x => x.idx + 1).join(', ')})</span>` : '<br><span style="color:var(--success);">✅ ไม่มีข้อใดจมเวลาเกิน 2 นาที!</span>'}
+              </div>
+            </div>
+            <div class="subject-row">
+              <strong>🚨 จุดบอดอันตราย (มั่นใจแต่ผิด)</strong>
+              <div style="font-size:0.86rem; color:var(--text-secondary);">
+                ${totalConfTagged === 0
+                  ? 'รอบหน้าลองกดปุ่ม "มั่นใจ/ลังเล/เดา" เพื่อตรวจหาจุดบอดที่เข้าใจผิด!'
+                  : blindSpots.length > 0
+                    ? `<span style="color:var(--danger); font-weight:700;">พบ ${blindSpots.length} ข้อที่คุณมั่นใจชัวร์แต่ตอบผิด!</span> (ข้อ ${blindSpots.map(x => x.idx + 1).join(', ')}) — ต้องรีบอ่านเฉลยด่วน!`
+                    : '<span style="color:var(--success);">✅ เยี่ยมมาก! ข้อที่คุณมั่นใจชัวร์ตอบถูก 100%</span>'}
+              </div>
+            </div>
+            <div class="subject-row">
+              <strong>🎲 สรุปตามความมั่นใจ</strong>
+              <div style="font-size:0.84rem; color:var(--text-secondary);">
+                💪 มั่นใจ: ถูก ${confStats.sure.right}/${confStats.sure.right + confStats.sure.wrong}<br>
+                🤔 ลังเล: ถูก ${confStats.unsure.right}/${confStats.unsure.right + confStats.unsure.wrong} • 🎲 เดา: ถูก ${confStats.guess.right}/${confStats.guess.right + confStats.guess.wrong}
+              </div>
+            </div>
           </div>
         </div>
 

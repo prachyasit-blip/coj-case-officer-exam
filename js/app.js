@@ -14,6 +14,7 @@ import { renderQBank } from './views/qbank.js';
 import { renderNotes } from './views/notes.js';
 import { renderFlashcards, detachFlashcardKeys } from './views/flashcards.js';
 import { renderPodcasts } from './views/podcasts.js';
+import { renderFinalPrep, stopFinalPrepTimers } from './views/finalPrep.js';
 import { renderPlanner } from './views/planner.js';
 import { renderSettings } from './views/settings.js';
 
@@ -52,6 +53,11 @@ const ROUTES = {
     title: 'พอดแคสต์เสียงสรุป (ออกกำลังกาย / ขับรถ)',
     subtitle: 'เสียงคู่ผู้หญิง-ผู้ชายแบบถาม-ตอบ Active Recall 6 พาร์ทเต็ม (ครบ 4 ขา + กฎหมายเสริม) ฟังตอนล็อกจอ & โหลด MP3 ได้',
     render: renderPodcasts
+  },
+  finalprep: {
+    title: '🏆 โค้งสุดท้าย 15 นาที • 25 คู่แฝด & ติวสัมภาษณ์ ภาค ค.',
+    subtitle: 'อาวุธลับรุ่นแชมป์: ชีทอัดหน้าห้องสอบ 1 หน้าจบ, แยก 25 คู่แฝดกฎหมาย และจำลองสัมภาษณ์ ภาค ค. 100 คะแนน',
+    render: renderFinalPrep
   },
   planner: {
     title: 'ตารางอ่านหนังสือ 30 วัน & Pomodoro',
@@ -166,6 +172,7 @@ export function navigate(route, params = {}) {
   if (!ROUTES[route]) route = 'dashboard';
   stopExamTimer();
   stopRpgTimers();
+  stopFinalPrepTimers();
   detachFlashcardKeys();
   stopSpeech();
   currentRoute = route;

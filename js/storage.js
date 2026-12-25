@@ -589,6 +589,21 @@ export function buildProportionalExamQuestions(totalCount = 50) {
   return shuffle([...shuffle(part1Pool).slice(0, wantPart1), ...shuffle(part2Pool).slice(0, wantPart2)]);
 }
 
+// Curated 3 non-overlapping 100-question Official Dress-Rehearsal Mock Sets (Set A / B / C = 300 distinct Qs!)
+export function buildCuratedMockSet(setLetter = 'A') {
+  const idxMap = { A: 0, B: 1, C: 2 };
+  const slot = idxMap[setLetter] ?? 0;
+  const all = getAllQuestions();
+  const part1Ids = new Set(SUBJECTS.filter(s => s.partId === 'part1').map(s => s.id));
+  const p1 = all.filter(q => part1Ids.has(q.subjectId));
+  const p2 = all.filter(q => !part1Ids.has(q.subjectId));
+
+  // Interleaved deterministic slicing so every set gets balanced mix across all subjects & difficulty levels!
+  const pick1 = p1.filter((_, i) => i % 3 === slot).slice(0, 40);
+  const pick2 = p2.filter((_, i) => i % 3 === slot).slice(0, 60);
+  return [...pick1, ...pick2];
+}
+
 export function buildDailyDrillQuestions(count = 10) {
   const all = getAllQuestions();
   const wrongIds = new Set(getWrongQuestionIds());

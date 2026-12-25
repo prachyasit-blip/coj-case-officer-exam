@@ -351,7 +351,8 @@ def load_all_data():
     q_dp2a = extract_js_export(DATA_DIR / 'questionsDeepPart2A.js', 'DEEP_PART2A_QUESTIONS')
     q_dp2b = extract_js_export(DATA_DIR / 'questionsDeepPart2B.js', 'DEEP_PART2B_QUESTIONS')
     q_m500 = extract_js_export(DATA_DIR / 'questionsMaster500.js', 'MASTER500_QUESTIONS')
-    questions = q_base + q_extra + q_mastery + q_pro + q_ccc + q_dp1 + q_dp2a + q_dp2b + q_m500
+    q_m600 = extract_js_export(DATA_DIR / 'questionsMaster600.js', 'MASTER600_QUESTIONS')
+    questions = q_base + q_extra + q_mastery + q_pro + q_ccc + q_dp1 + q_dp2a + q_dp2b + q_m500 + q_m600
     blitz_traps = extract_js_export(DATA_DIR / 'blitzTraps.js', 'BLITZ_TRAPS')
 
     return {
