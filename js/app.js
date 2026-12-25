@@ -3,10 +3,12 @@ import {
   subscribe,
   setTheme,
   setFontSize,
-  computeAnalytics
+  computeAnalytics,
+  getRpgOverview
 } from './storage.js';
 import { formatThaiDate, closeModal, stopSpeech, showToast } from './utils.js';
 import { renderDashboard } from './views/dashboard.js';
+import { renderRpg } from './views/rpg.js';
 import { renderExam, stopExamTimer } from './views/exam.js';
 import { renderQBank } from './views/qbank.js';
 import { renderNotes } from './views/notes.js';
@@ -20,6 +22,11 @@ const ROUTES = {
     title: 'แดชบอร์ดภาพรวม',
     subtitle: 'เจ้าพนักงานคดีปฏิบัติการ สำนักงานศาลยุติธรรม (ภาค ข. 200 คะแนน)',
     render: renderDashboard
+  },
+  rpg: {
+    title: '⚖️ ศึกพิชิตบัลลังก์เจ้าพนักงานคดี RPG',
+    subtitle: 'เก็บเลเวล ปลดล็อกสายสกิล เคลียร์เควส ปราบบอสทั้ง 8 วิชา และช้อปไอเท็มตราชั่ง',
+    render: renderRpg
   },
   exam: {
     title: 'สนามสอบจำลอง & ฝึกทำข้อสอบ',
@@ -125,6 +132,29 @@ function updateChrome() {
     wrongBadge.textContent = String(stats.wrongCount);
     wrongBadge.hidden = stats.wrongCount === 0;
   }
+
+  // Sidebar Mini Hero RPG HUD
+  const { rpg, levelInfo, quests } = getRpgOverview();
+  const lvEl = document.getElementById('sidebar-rpg-lv');
+  const goldEl = document.getElementById('sidebar-rpg-gold');
+  const rankEl = document.getElementById('sidebar-rpg-rank');
+  const xpBarEl = document.getElementById('sidebar-rpg-xpbar');
+  const xpTextEl = document.getElementById('sidebar-rpg-xptext');
+  const spEl = document.getElementById('sidebar-rpg-sp');
+  const rpgBadge = document.getElementById('badge-rpg-claim');
+
+  if (lvEl) lvEl.textContent = `${levelInfo.rank.icon} Lv.${levelInfo.level}`;
+  if (goldEl) goldEl.textContent = `💰 ${rpg.gold || 0}`;
+  if (rankEl) rankEl.textContent = rpg.equippedTitle || levelInfo.rank.title;
+  if (xpBarEl) xpBarEl.style.width = `${levelInfo.percent}%`;
+  if (xpTextEl) xpTextEl.textContent = `${levelInfo.currentXp}/${levelInfo.nextLevelXp} XP`;
+  if (spEl) spEl.textContent = rpg.skillPoints > 0 ? `⚡ ${rpg.skillPoints} SP` : `🔥 Max ${rpg.bestCombo || 0}`;
+
+  if (rpgBadge) {
+    const alertTotal = quests.claimableCount + (rpg.skillPoints || 0);
+    rpgBadge.textContent = quests.claimableCount > 0 ? `🎁 ${quests.claimableCount}` : `⚡${rpg.skillPoints}`;
+    rpgBadge.hidden = alertTotal === 0;
+  }
 }
 
 function closeMobileSidebar() {
@@ -162,6 +192,10 @@ export function navigate(route, params = {}) {
 // Wire navigation & controls
 document.querySelectorAll('.nav-item, .bottom-nav-item').forEach(btn => {
   btn.addEventListener('click', () => navigate(btn.dataset.route));
+});
+
+document.getElementById('sidebar-rpg-card')?.addEventListener('click', () => {
+  navigate('rpg');
 });
 
 document.getElementById('quick-mock-btn')?.addEventListener('click', () => {

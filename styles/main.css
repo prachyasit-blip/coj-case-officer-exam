@@ -1707,9 +1707,478 @@ html[data-font="lg"] { font-size: 18px; }
   color: var(--text-secondary);
 }
 
+/* ==================== LEGAL RPG GAMIFICATION SYSTEM ==================== */
+.sidebar-rpg-card {
+  margin: 0 14px 10px;
+  padding: 11px 13px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(200, 155, 60, 0.22), rgba(255, 255, 255, 0.06));
+  border: 1px solid rgba(226, 184, 87, 0.42);
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.sidebar-rpg-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--gold-400);
+}
+
+.sidebar-rpg-lv {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 0.92rem;
+  color: #FDE68A;
+}
+
+.sidebar-rpg-gold {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #FEF3C7;
+}
+
+.sidebar-rpg-rank {
+  font-size: 0.78rem;
+  opacity: 0.92;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+}
+
+.rpg-dash-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 15px 18px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  border: 1.5px solid rgba(200, 155, 60, 0.45);
+  box-shadow: var(--shadow-sm);
+}
+
+.rpg-dash-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1;
+  min-width: 260px;
+}
+
+.rpg-dash-badge {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  border: 2.5px solid var(--gold-500);
+  background: var(--gold-100);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 1.1;
+}
+
+.rpg-dash-badge span {
+  font-size: 1.35rem;
+}
+
+.rpg-dash-badge strong {
+  font-family: var(--font-heading);
+  font-size: 0.76rem;
+  color: var(--text-primary);
+}
+
+.rpg-hero-banner {
+  background: linear-gradient(135deg, #0B1730 0%, #172B55 60%, #2B1F4B 100%);
+  color: #FFFFFF;
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  border: 1.5px solid rgba(226, 184, 87, 0.45);
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.rpg-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.rpg-hero-avatar {
+  width: 78px;
+  height: 78px;
+  border-radius: 20px;
+  border: 3px solid var(--gold-400);
+  background: rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.3rem;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.rpg-lv-tag {
+  position: absolute;
+  bottom: -9px;
+  background: var(--gold-500);
+  color: #091326;
+  font-family: var(--font-heading);
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.rpg-hero-stats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.rpg-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 0.84rem;
+}
+
+.rpg-stat-pill strong {
+  font-family: var(--font-heading);
+  color: #FDE68A;
+}
+
+.rpg-quest-card {
+  padding: 15px 16px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-app);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.rpg-quest-card.claimable {
+  border-color: var(--gold-500);
+  background: var(--gold-100);
+  box-shadow: 0 0 0 3px rgba(200, 155, 60, 0.18);
+}
+
+.rpg-quest-card.claimed {
+  opacity: 0.84;
+  border-color: rgba(21, 128, 61, 0.35);
+}
+
+.rpg-boss-card {
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--shadow-sm);
+}
+
+.rpg-boss-card.defeated {
+  background: var(--bg-app);
+}
+
+.rpg-boss-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  border: 2px solid var(--gold-500);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.7rem;
+  flex-shrink: 0;
+}
+
+.rpg-boss-taunt {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  font-size: 0.88rem;
+  font-style: italic;
+  color: var(--text-secondary);
+}
+
+.rpg-skill-card {
+  padding: 16px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rpg-skill-card.unlocked {
+  border-color: var(--gold-500);
+}
+
+.rpg-skill-pips {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+}
+
+.skill-pip {
+  width: 18px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--border-strong);
+}
+
+.skill-pip.filled {
+  background: var(--gold-500);
+}
+
+.rpg-skill-levels {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  flex: 1;
+}
+
+.skill-lv-line.current {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.skill-lv-line.passed {
+  color: var(--success);
+}
+
+.boss-hud-card {
+  background: linear-gradient(135deg, #2A0C16 0%, #451020 55%, #1F1235 100%);
+  color: #FFFFFF;
+  border-radius: var(--radius-md);
+  padding: 16px 20px;
+  border: 1.5px solid rgba(248, 113, 113, 0.5);
+  margin-bottom: 12px;
+  box-shadow: var(--shadow-md);
+}
+
+.boss-hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.boss-event-log {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  font-size: 0.88rem;
+  color: #FEF3C7;
+}
+
+.boss-hud-card.boss-hit {
+  animation: rpgShake 0.35s ease;
+}
+
+.boss-hud-card.player-hurt {
+  animation: rpgHurtFlash 0.4s ease;
+}
+
+.rpg-skill-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  margin-bottom: 14px;
+}
+
+.rpg-combo-pill {
+  animation: rpgPulse 1.2s infinite;
+  font-weight: 700;
+}
+
+.rpg-pulse-btn {
+  animation: rpgPulse 1.5s infinite;
+}
+
+.option-btn.eliminated {
+  opacity: 0.32;
+  text-decoration: line-through;
+  cursor: not-allowed;
+  background: var(--bg-subtle);
+}
+
+/* Floating +XP Popups */
+.rpg-float-host {
+  position: fixed;
+  top: 76px;
+  right: 22px;
+  z-index: 2500;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.rpg-float-pill {
+  padding: 9px 15px;
+  border-radius: 999px;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #FFFFFF;
+  background: linear-gradient(135deg, #0F1E3A, #1E3A8A);
+  border: 1.5px solid var(--gold-400);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+  animation: rpgFloatIn 0.28s ease;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.rpg-float-pill.combo {
+  background: linear-gradient(135deg, #B45309, #EA580C);
+  border-color: #FDE68A;
+}
+
+.rpg-float-pill.levelup {
+  background: linear-gradient(135deg, #15803D, #059669);
+  border-color: #FEF08A;
+}
+
+.rpg-float-pill.out {
+  opacity: 0;
+  transform: translateY(-14px);
+}
+
+/* Level-Up Celebration Modal */
+.rpg-levelup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  background: rgba(9, 19, 38, 0.72);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: rpgFadeIn 0.22s ease;
+}
+
+.rpg-levelup-card {
+  width: 100%;
+  max-width: 420px;
+  text-align: center;
+  padding: 28px 24px;
+  border-radius: 20px;
+  background: linear-gradient(145deg, #0F1E3A 0%, #1C3262 60%, #2D1B4E 100%);
+  color: #FFFFFF;
+  border: 2px solid var(--gold-400);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.45);
+  animation: rpgPopIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rpg-levelup-burst {
+  font-size: 2rem;
+  margin-bottom: 4px;
+}
+
+.rpg-levelup-tag {
+  font-family: var(--font-heading);
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 2.5px;
+  color: var(--gold-400);
+}
+
+.rpg-levelup-num {
+  font-family: var(--font-heading);
+  font-size: 2.1rem;
+  font-weight: 800;
+  margin: 6px 0 4px;
+  color: #FFFFFF;
+}
+
+.rpg-levelup-rank {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #FDE68A;
+  margin-bottom: 14px;
+}
+
+.rpg-levelup-rewards {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@keyframes rpgPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+@keyframes rpgShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  50% { transform: translateX(6px); }
+  75% { transform: translateX(-4px); }
+}
+
+@keyframes rpgHurtFlash {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+  50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0.55); }
+}
+
+@keyframes rpgFloatIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes rpgPopIn {
+  from { opacity: 0; transform: scale(0.84); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes rpgFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 /* ==================== PRINT-FRIENDLY A4 CHEAT SHEET ==================== */
 @media print {
-  .sidebar, .topbar, .mobile-bottom-nav, .tabs, .filter-pills, .btn, .icon-btn, .toast-container, .modal-overlay, .summary-toc, #sum-search-wrap {
+  .sidebar, .topbar, .mobile-bottom-nav, .tabs, .filter-pills, .btn, .icon-btn, .toast-container, .modal-overlay, .summary-toc, #sum-search-wrap, .rpg-float-host, .rpg-levelup-overlay {
     display: none !important;
   }
   .main-wrapper {

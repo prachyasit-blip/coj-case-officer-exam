@@ -3,6 +3,17 @@ import { FLASHCARDS } from '../data/flashcards.js';
 import { SUMMARIES } from '../data/summaries.js';
 import { SUBJECTS } from '../data/syllabus.js';
 import { STUDY_PLAN_PHASES } from '../data/studyPlan.js';
+import { RPG_SKILLS, RPG_BOSSES, SHOP_ITEMS } from '../data/rpgData.js';
+import {
+  createInitialRpgState,
+  ensureRpgState,
+  getLevelInfo,
+  getSkillValue,
+  computeQuestsStatus,
+  playSfx,
+  showXpFloat,
+  showLevelUpModal
+} from './rpg.js';
 import { getTodayKey } from './utils.js';
 
 const STORAGE_KEY = 'coj_case_officer_prep_v1';
@@ -45,7 +56,8 @@ function createInitialState() {
     // [{ id, date, mode, subjectId, total, correct, percent, durationSec }]
     examHistory: [],
     // dateKey -> minutes
-    studyMinutesByDate: {}
+    studyMinutesByDate: {},
+    rpg: createInitialRpgState()
   };
 }
 
@@ -55,13 +67,20 @@ const listeners = new Set();
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createInitialState();
+    if (!raw) {
+      const fresh = createInitialState();
+      ensureRpgState(fresh);
+      return fresh;
+    }
     const parsed = JSON.parse(raw);
     const merged = { ...createInitialState(), ...parsed };
     updateStreakInPlace(merged);
+    ensureRpgState(merged);
     return merged;
   } catch {
-    return createInitialState();
+    const fresh = createInitialState();
+    ensureRpgState(fresh);
+    return fresh;
   }
 }
 
@@ -111,14 +130,128 @@ export function getAllFlashcards() {
   return [...FLASHCARDS, ...(state.customFlashcards || [])];
 }
 
-export function recordQuestionAnswer(questionId, isCorrect) {
+export function awardRpgReward({
+  baseXp = 0,
+  baseGold = 0,
+  comboMultiplier = 1,
+  applyPassives = true,
+  consumeXp2x = false,
+  floatLabel = '',
+  sfx = '',
+  silent = false
+} = {}) {
+  const rpg = ensureRpgState(state);
+  const before = getLevelInfo(rpg.xp);
+
+  let xpMult = comboMultiplier;
+  if (applyPassives) {
+    xpMult *= (1 + getSkillValue(rpg, 'xpSurge'));
+  }
+  let used2x = false;
+  if (consumeXp2x && rpg.xp2xRemaining > 0 && baseXp > 0) {
+    xpMult *= 2;
+    rpg.xp2xRemaining -= 1;
+    used2x = true;
+  }
+
+  let goldMult = 1;
+  if (applyPassives) {
+    goldMult *= (1 + getSkillValue(rpg, 'goldFortune'));
+  }
+
+  const xpGained = Math.round(baseXp * xpMult);
+  const goldGained = Math.round(baseGold * goldMult);
+
+  rpg.xp += xpGained;
+  rpg.gold += goldGained;
+
+  const after = getLevelInfo(rpg.xp);
+  let leveledUp = false;
+  let spGained = 0;
+  let levelGoldBonus = 0;
+  if (after.level > before.level) {
+    leveledUp = true;
+    spGained = after.level - before.level;
+    levelGoldBonus = spGained * 50;
+    rpg.skillPoints += spGained;
+    rpg.gold += levelGoldBonus;
+  }
+
+  saveState();
+
+  if (!silent) {
+    if (leveledUp) {
+      playSfx('levelup', rpg.sfxEnabled);
+      showLevelUpModal(before.level, after.level, spGained, levelGoldBonus, after.rank);
+    } else if (sfx) {
+      playSfx(sfx, rpg.sfxEnabled, rpg.currentCombo);
+    }
+    if (xpGained > 0 || goldGained > 0) {
+      const parts = [];
+      if (xpGained > 0) parts.push(`+${xpGained} XP${used2x ? ' (x2!)' : ''}`);
+      if (goldGained > 0) parts.push(`+${goldGained} 💰`);
+      const text = floatLabel ? `${floatLabel} ${parts.join(' ')}` : parts.join(' • ');
+      showXpFloat(text, leveledUp ? 'levelup' : used2x || comboMultiplier > 1 ? 'combo' : 'xp');
+    }
+  }
+
+  return { xpGained, goldGained, leveledUp, oldLevel: before.level, newLevel: after.level, used2x };
+}
+
+export function recordQuestionAnswer(questionId, isCorrect, meta = {}) {
   const cur = state.questionStats[questionId] || { attempts: 0, correct: 0, lastCorrect: false };
   cur.attempts += 1;
   if (isCorrect) cur.correct += 1;
   cur.lastCorrect = isCorrect;
   cur.lastAnsweredAt = new Date().toISOString();
   state.questionStats[questionId] = cur;
-  saveState();
+
+  const rpg = ensureRpgState(state);
+  if (meta.skipRpg) {
+    saveState();
+    return null;
+  }
+
+  if (isCorrect) {
+    rpg.currentCombo = (rpg.currentCombo || 0) + 1;
+    if (rpg.currentCombo > (rpg.bestCombo || 0)) rpg.bestCombo = rpg.currentCombo;
+    rpg.dailyProgress.todayCorrect = (rpg.dailyProgress.todayCorrect || 0) + 1;
+    if (rpg.currentCombo > (rpg.dailyProgress.todayBestCombo || 0)) {
+      rpg.dailyProgress.todayBestCombo = rpg.currentCombo;
+    }
+
+    const comboSkillBonus = getSkillValue(rpg, 'comboMaster');
+    let comboMult = 1;
+    if (rpg.currentCombo >= 10) comboMult = 2.0 + comboSkillBonus;
+    else if (rpg.currentCombo >= 5) comboMult = 1.5 + comboSkillBonus * 0.7;
+    else if (rpg.currentCombo >= 3) comboMult = 1.25 + comboSkillBonus * 0.4;
+
+    const baseXp = meta.difficulty === 'hard' ? 30 : meta.difficulty === 'easy' ? 16 : 20;
+    const baseGold = meta.difficulty === 'hard' ? 15 : 10;
+    const label = rpg.currentCombo >= 3 ? `🔥 ${rpg.currentCombo} COMBO!` : '';
+    const sfx = rpg.currentCombo >= 3 ? 'combo' : 'correct';
+    return awardRpgReward({
+      baseXp,
+      baseGold,
+      comboMultiplier: comboMult,
+      consumeXp2x: true,
+      floatLabel: label,
+      sfx,
+      silent: !!meta.silent
+    });
+  } else {
+    if (!meta.shielded) {
+      rpg.currentCombo = 0;
+    }
+    return awardRpgReward({
+      baseXp: 5,
+      baseGold: 0,
+      applyPassives: false,
+      floatLabel: meta.shielded ? '🛡️ โล่กันคอมโบ!' : '',
+      sfx: meta.shielded ? 'shield' : 'wrong',
+      silent: !!meta.silent
+    });
+  }
 }
 
 export function getWrongQuestionIds() {
@@ -169,7 +302,25 @@ export function deleteCustomQuestion(id) {
 }
 
 export function setFlashcardStatus(cardId, status) {
+  const prev = state.flashcardStatus[cardId];
   state.flashcardStatus[cardId] = status;
+  const rpg = ensureRpgState(state);
+
+  if (!rpg.dailyFlashcardIds || rpg.dailyFlashcardDate !== getTodayKey()) {
+    rpg.dailyFlashcardDate = getTodayKey();
+    rpg.dailyFlashcardIds = {};
+  }
+  if (!rpg.dailyFlashcardIds[cardId]) {
+    rpg.dailyFlashcardIds[cardId] = true;
+    rpg.dailyProgress.todayFlashcards = (rpg.dailyProgress.todayFlashcards || 0) + 1;
+  }
+
+  if (!rpg.rewardedFlashcards) rpg.rewardedFlashcards = {};
+  if (status === 'mastered' && prev !== 'mastered' && !rpg.rewardedFlashcards[cardId]) {
+    rpg.rewardedFlashcards[cardId] = true;
+    awardRpgReward({ baseXp: 15, baseGold: 8, floatLabel: '🃏 จำแม่น!', sfx: 'correct' });
+    return;
+  }
   saveState();
 }
 
@@ -191,13 +342,22 @@ export function deleteCustomFlashcard(id) {
 }
 
 export function toggleSummaryRead(summaryId) {
+  const rpg = ensureRpgState(state);
   if (state.readSummaries[summaryId]) {
     delete state.readSummaries[summaryId];
+    saveState();
+    return false;
   } else {
     state.readSummaries[summaryId] = true;
+    if (!rpg.rewardedSummaries) rpg.rewardedSummaries = {};
+    if (!rpg.rewardedSummaries[summaryId]) {
+      rpg.rewardedSummaries[summaryId] = true;
+      awardRpgReward({ baseXp: 120, baseGold: 60, floatLabel: '📖 อ่านสรุปจบ!', sfx: 'quest' });
+      return true;
+    }
+    saveState();
+    return true;
   }
-  saveState();
-  return !!state.readSummaries[summaryId];
 }
 
 export function savePersonalNote(note) {
@@ -223,12 +383,20 @@ export function deletePersonalNote(id) {
 
 export function togglePlanDay(dayNumber) {
   const key = String(dayNumber);
+  const rpg = ensureRpgState(state);
   if (state.completedPlanDays[key]) {
     delete state.completedPlanDays[key];
+    saveState();
   } else {
     state.completedPlanDays[key] = true;
+    if (!rpg.rewardedDays) rpg.rewardedDays = {};
+    if (!rpg.rewardedDays[key]) {
+      rpg.rewardedDays[key] = true;
+      awardRpgReward({ baseXp: 60, baseGold: 30, floatLabel: `📅 จบวันที่ ${dayNumber}!`, sfx: 'quest' });
+      return;
+    }
+    saveState();
   }
-  saveState();
 }
 
 export function addExamHistory(entry) {
@@ -240,13 +408,25 @@ export function addExamHistory(entry) {
   if (state.examHistory.length > 30) {
     state.examHistory = state.examHistory.slice(0, 30);
   }
-  saveState();
+  const hit80 = (entry.percent || 0) >= 80;
+  awardRpgReward({
+    baseXp: hit80 ? 180 : 80,
+    baseGold: hit80 ? 100 : 40,
+    floatLabel: hit80 ? '🏆 โบนัส 80%+!' : '📝 จบสนามสอบ!',
+    sfx: hit80 ? 'quest' : 'correct'
+  });
 }
 
 export function logStudyMinutes(minutes) {
   const key = getTodayKey();
   state.studyMinutesByDate[key] = (state.studyMinutesByDate[key] || 0) + minutes;
-  saveState();
+  const xp = Math.min(120, Math.max(10, Math.round(minutes * 2)));
+  awardRpgReward({
+    baseXp: xp,
+    baseGold: Math.round(xp / 2),
+    floatLabel: `🍅 โฟกัส ${minutes} นาที!`,
+    sfx: 'quest'
+  });
 }
 
 export function setTheme(theme) {
@@ -262,6 +442,8 @@ export function setFontSize(size) {
 export function markDailyCompleted() {
   if (!state.dailyCompletedDates) state.dailyCompletedDates = {};
   state.dailyCompletedDates[getTodayKey()] = true;
+  const rpg = ensureRpgState(state);
+  rpg.dailyProgress.todayDailyDone = 1;
   saveState();
 }
 
@@ -336,6 +518,7 @@ export function importStateJson(jsonStr) {
     throw new Error('รูปแบบไฟล์สำรองข้อมูลไม่ถูกต้อง');
   }
   state = { ...createInitialState(), ...parsed };
+  ensureRpgState(state);
   saveState();
 }
 
@@ -343,7 +526,154 @@ export function resetAllProgress() {
   const keepTheme = state.theme;
   state = createInitialState();
   state.theme = keepTheme;
+  ensureRpgState(state);
   saveState();
+}
+
+// ==================== RPG QUESTS, SKILLS, BOSSES & SHOP ACTIONS ====================
+export function getRpgOverview() {
+  const rpg = ensureRpgState(state);
+  const stats = computeAnalytics();
+  const levelInfo = getLevelInfo(rpg.xp);
+  const quests = computeQuestsStatus(state, stats);
+  const bossesDefeatedCount = Object.keys(rpg.bossesDefeated || {}).length;
+  return { rpg, levelInfo, quests, bossesDefeatedCount, stats };
+}
+
+export function claimDailyQuest(questId) {
+  const { rpg, quests } = getRpgOverview();
+  const q = quests.daily.find(x => x.id === questId);
+  if (!q || !q.claimable) return null;
+  rpg.dailyClaimed[questId] = true;
+  return awardRpgReward({
+    baseXp: q.rewardXp,
+    baseGold: q.rewardGold,
+    applyPassives: false,
+    floatLabel: '🎁 เควสรายวันสำเร็จ!',
+    sfx: 'quest'
+  });
+}
+
+export function claimMainQuest(subjectId) {
+  const { rpg, quests } = getRpgOverview();
+  const q = quests.main.find(x => x.id === subjectId);
+  if (!q || !q.claimable) return null;
+  rpg.mainClaimed[subjectId] = true;
+  return awardRpgReward({
+    baseXp: q.rewardXp,
+    baseGold: q.rewardGold,
+    applyPassives: false,
+    floatLabel: `🏅 ผ่าน${q.title.split(':')[0]}!`,
+    sfx: 'quest'
+  });
+}
+
+export function claimAchievement(achId) {
+  const { rpg, quests } = getRpgOverview();
+  const a = quests.achievements.find(x => x.id === achId);
+  if (!a || !a.claimable) return null;
+  rpg.achievementsClaimed[achId] = true;
+  return awardRpgReward({
+    baseXp: a.rewardXp,
+    baseGold: a.rewardGold,
+    applyPassives: false,
+    floatLabel: `🏆 เหรียญตรา ${a.title}!`,
+    sfx: 'quest'
+  });
+}
+
+export function upgradeRpgSkill(skillId) {
+  const rpg = ensureRpgState(state);
+  const def = RPG_SKILLS.find(s => s.id === skillId);
+  if (!def) return { ok: false, reason: 'ไม่พบสกิล' };
+  const curLv = rpg.skills[skillId] || 0;
+  if (curLv >= def.maxLevel) return { ok: false, reason: 'สกิลถึงเลเวลสูงสุดแล้ว' };
+  if ((rpg.skillPoints || 0) < 1) return { ok: false, reason: 'แต้มสกิล (SP) ไม่พอ — เก็บเลเวลเพิ่มเพื่อรับ SP!' };
+  rpg.skillPoints -= 1;
+  rpg.skills[skillId] = curLv + 1;
+  saveState();
+  playSfx('skill', rpg.sfxEnabled);
+  showXpFloat(`⚡ อัปเกรด ${def.name} Lv.${curLv + 1}!`, 'combo');
+  return { ok: true, newLevel: curLv + 1, skill: def };
+}
+
+export function buyRpgShopItem(itemId) {
+  const rpg = ensureRpgState(state);
+  const item = SHOP_ITEMS.find(i => i.id === itemId);
+  if (!item) return { ok: false, reason: 'ไม่พบไอเท็ม' };
+  if (item.kind === 'cosmetic' && rpg.ownedCosmetics.includes(itemId)) {
+    return { ok: false, reason: 'คุณมีฉายานี้อยู่แล้ว' };
+  }
+  if ((rpg.gold || 0) < item.price) {
+    return { ok: false, reason: `เหรียญไม่พอ (ต้องการ ${item.price} 💰)` };
+  }
+  rpg.gold -= item.price;
+  if (item.kind === 'cosmetic') {
+    rpg.ownedCosmetics.push(itemId);
+    rpg.equippedTitle = item.badgeText;
+  } else {
+    rpg.inventory[itemId] = (rpg.inventory[itemId] || 0) + 1;
+  }
+  saveState();
+  playSfx('quest', rpg.sfxEnabled);
+  showXpFloat(`🎒 ซื้อ ${item.name} สำเร็จ!`, 'combo');
+  return { ok: true, item };
+}
+
+export function equipRpgCosmetic(itemId) {
+  const rpg = ensureRpgState(state);
+  if (!itemId) {
+    rpg.equippedTitle = '';
+    saveState();
+    return true;
+  }
+  const item = SHOP_ITEMS.find(i => i.id === itemId);
+  if (!item || !rpg.ownedCosmetics.includes(itemId)) return false;
+  rpg.equippedTitle = rpg.equippedTitle === item.badgeText ? '' : item.badgeText;
+  saveState();
+  return true;
+}
+
+export function useRpgInventoryItem(itemId) {
+  const rpg = ensureRpgState(state);
+  if ((rpg.inventory[itemId] || 0) <= 0) return false;
+  rpg.inventory[itemId] -= 1;
+  if (itemId === 'item-xp2x') {
+    rpg.xp2xRemaining = (rpg.xp2xRemaining || 0) + 10;
+    playSfx('skill', rpg.sfxEnabled);
+    showXpFloat('⚡ เปิดใช้งาน XP x2 (10 ข้อถัดไป)!', 'combo');
+  } else {
+    playSfx('skill', rpg.sfxEnabled);
+  }
+  saveState();
+  return true;
+}
+
+export function recordBossVictory(bossId, remainingHp) {
+  const rpg = ensureRpgState(state);
+  const boss = RPG_BOSSES.find(b => b.id === bossId);
+  if (!boss) return null;
+  const prev = rpg.bossesDefeated[bossId];
+  const isFirstClear = !prev;
+  rpg.bossesDefeated[bossId] = {
+    count: (prev?.count || 0) + 1,
+    bestHp: Math.max(prev?.bestHp || 0, remainingHp),
+    defeatedAt: new Date().toISOString()
+  };
+  return awardRpgReward({
+    baseXp: isFirstClear ? boss.rewardXp : Math.round(boss.rewardXp * 0.45),
+    baseGold: isFirstClear ? boss.rewardGold : Math.round(boss.rewardGold * 0.45),
+    floatLabel: isFirstClear ? `👑 ปราบ ${boss.name} สำเร็จ!` : `⚔️ ปราบบอสซ้ำสำเร็จ!`,
+    sfx: 'bossVictory'
+  });
+}
+
+export function toggleRpgSfx() {
+  const rpg = ensureRpgState(state);
+  rpg.sfxEnabled = !rpg.sfxEnabled;
+  saveState();
+  if (rpg.sfxEnabled) playSfx('correct', true, 1);
+  return rpg.sfxEnabled;
 }
 
 export function computeAnalytics() {

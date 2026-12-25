@@ -1,4 +1,6 @@
 import { SUBJECTS, getSubjectById } from '../../data/syllabus.js';
+import { RPG_BOSSES } from '../../data/rpgData.js';
+import { getSkillValue, playSfx } from '../rpg.js';
 import {
   getAllQuestions,
   getState,
@@ -9,7 +11,9 @@ import {
   addExamHistory,
   markDailyCompleted,
   buildProportionalExamQuestions,
-  buildDailyDrillQuestions
+  buildDailyDrillQuestions,
+  useRpgInventoryItem,
+  recordBossVictory
 } from '../storage.js';
 import {
   escapeHtml,
@@ -78,6 +82,7 @@ export function renderExam(container, { params = {}, navigate }) {
             <div class="row-wrap">
               <button class="btn btn-danger" id="start-hard-drill">🔥 ข้อยาก 20 ข้อ (เฉลยทันที)</button>
               <button class="btn btn-gold btn-sm" id="start-daily-10">⚡ ภารกิจ 10 ข้อประจำวัน</button>
+              <button class="btn btn-primary btn-sm" id="go-boss-arena">👹 ศึกปราบบอส 8 วิชา</button>
               <button class="btn btn-outline btn-sm" id="start-hard-all">ข้อยากทั้งหมด (${hardQuestions.length})</button>
             </div>
           </div>
@@ -117,7 +122,7 @@ export function renderExam(container, { params = {}, navigate }) {
             <div class="form-group">
               <label class="form-label" for="exam-subject-select">เลือกวิชา / กฎหมาย</label>
               <select id="exam-subject-select" class="select">
-                <option value="all">ทุกวิชา (คละรวม 7 หมวด)</option>
+                <option value="all">ทุกวิชา (คละรวม ${SUBJECTS.length} หมวด — ครบ 4 ขา)</option>
                 ${SUBJECTS.map(s => `<option value="${s.id}" ${prefillSubject === s.id ? 'selected' : ''}>${s.icon} ${escapeHtml(s.shortName)}</option>`).join('')}
               </select>
             </div>
@@ -238,6 +243,10 @@ export function renderExam(container, { params = {}, navigate }) {
       });
     });
 
+    container.querySelector('#go-boss-arena')?.addEventListener('click', () => {
+      navigate('rpg', { tab: 'bosses' });
+    });
+
     container.querySelector('#start-hard-all')?.addEventListener('click', () => {
       const qs = shuffleArray(hardQuestions);
       startSession({
@@ -297,10 +306,30 @@ export function renderExam(container, { params = {}, navigate }) {
     });
   }
 
-  function startSession({ label, mode, questions, instantFeedback, timeLimitSec }) {
+  function startBossSession(bossId) {
+    const boss = RPG_BOSSES.find(b => b.id === bossId) || RPG_BOSSES[0];
+    const subPool = allQuestions.filter(q => q.subjectId === boss.subjectId);
+    const hardFirst = shuffleArray(subPool.filter(q => q.difficulty === 'hard'));
+    const medPool = shuffleArray(subPool.filter(q => q.difficulty === 'medium'));
+    const easyPool = shuffleArray(subPool.filter(q => q.difficulty === 'easy'));
+    const picked = [...hardFirst, ...medPool, ...easyPool].slice(0, boss.questionCount);
+    startSession({
+      label: `👹 ศึกปราบบอส: ${boss.name}`,
+      mode: 'boss',
+      boss,
+      questions: shuffleArray(picked),
+      instantFeedback: true,
+      timeLimitSec: 0
+    });
+  }
+
+  function startSession({ label, mode, boss = null, questions, instantFeedback, timeLimitSec }) {
+    const rpg = getState().rpg || {};
+    const skillsAllowed = mode !== 'official' && mode !== 'mock';
     session = {
       label,
       mode,
+      boss,
       questions: shuffleQuestionOptions(questions),
       instantFeedback,
       timeLimitSec,
@@ -309,7 +338,24 @@ export function renderExam(container, { params = {}, navigate }) {
       currentIndex: 0,
       answers: {}, // index -> optionIndex
       flagged: new Set(),
-      submitted: false
+      submitted: false,
+      skillsAllowed,
+      skillCharges: {
+        fiftyFifty: skillsAllowed ? getSkillValue(rpg, 'fiftyFifty') : 0,
+        lawVision: skillsAllowed ? getSkillValue(rpg, 'lawVision') : 0,
+        comboShield: skillsAllowed ? getSkillValue(rpg, 'comboShield') : 0
+      },
+      eliminatedByQ: {}, // qIndex -> Set of eliminated option indexes
+      visionByQ: {},     // qIndex -> true
+      bossState: boss ? {
+        maxHp: questions.length,
+        hp: questions.length,
+        playerMaxHp: boss.playerHp || 3,
+        playerHp: boss.playerHp || 3,
+        lastEvent: boss.taunt,
+        lastEventType: 'idle',
+        outcome: null // 'victory' | 'defeat'
+      } : null
     };
 
     stopExamTimer();
@@ -351,13 +397,27 @@ export function renderExam(container, { params = {}, navigate }) {
       const isCorrect = picked === q.answerIndex;
       if (isCorrect) correct += 1;
       if (!session.instantFeedback && picked !== undefined) {
-        recordQuestionAnswer(q.id, isCorrect);
+        recordQuestionAnswer(q.id, isCorrect, { difficulty: q.difficulty, silent: true });
       }
     });
 
     const percent = Math.round((correct / session.questions.length) * 100);
     if (session.mode === 'daily') {
       markDailyCompleted();
+    }
+    if (session.mode === 'boss' && session.bossState) {
+      if (session.bossState.playerHp > 0 && session.bossState.hp <= 0) {
+        session.bossState.outcome = 'victory';
+        recordBossVictory(session.boss.id, session.bossState.playerHp);
+      } else if (session.bossState.playerHp <= 0) {
+        session.bossState.outcome = 'defeat';
+      } else {
+        // Survived all questions without losing all hearts!
+        session.bossState.outcome = percent >= 60 ? 'victory' : 'defeat';
+        if (session.bossState.outcome === 'victory') {
+          recordBossVictory(session.boss.id, session.bossState.playerHp);
+        }
+      }
     }
     addExamHistory({
       label: session.label,
@@ -387,17 +447,92 @@ export function renderExam(container, { params = {}, navigate }) {
     const savedNote = getState().questionNotes[q.id] || '';
     const answeredCount = Object.keys(session.answers).length;
 
+    const curRpg = getState().rpg || {};
+    const curCombo = curRpg.currentCombo || 0;
+    const eliminatedSet = session.eliminatedByQ[session.currentIndex] || new Set();
+    const visionShown = !!session.visionByQ[session.currentIndex];
+    const inv5050 = curRpg.inventory?.['item-5050'] || 0;
+    const invPotion = curRpg.inventory?.['item-potion'] || 0;
+    const invXp2x = curRpg.inventory?.['item-xp2x'] || 0;
+    const total5050Avail = session.skillCharges.fiftyFifty + inv5050;
+
     const timerSec = session.timeLimitSec > 0 ? session.remainingSec : session.elapsedSec;
     const timerLabel = session.timeLimitSec > 0 ? 'เวลาที่เหลือ' : 'เวลาที่ใช้';
 
+    const bossHudHtml = session.boss && session.bossState ? (() => {
+      const bs = session.bossState;
+      const bossPct = Math.max(0, Math.round((bs.hp / bs.maxHp) * 100));
+      const hearts = Array.from({ length: bs.playerMaxHp }, (_, i) => i < bs.playerHp ? '❤️' : '🖤').join('');
+      return `
+        <div class="boss-hud-card ${bs.lastEventType === 'hit' ? 'boss-hit' : bs.lastEventType === 'damage' ? 'player-hurt' : ''}">
+          <div class="boss-hud-top">
+            <div style="display:flex; align-items:center; gap:12px;">
+              <div class="rpg-boss-avatar" style="background:rgba(255,255,255,0.14); border-color:${session.boss.color};">${session.boss.icon}</div>
+              <div>
+                <div style="font-size:0.78rem; color:#FDE68A; font-weight:700;">👹 BOSS BATTLE ARENA</div>
+                <strong style="font-size:1.05rem;">${escapeHtml(session.boss.name)}</strong>
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:0.78rem; opacity:0.85;">พลังชีวิตของคุณ</div>
+              <div style="font-size:1.15rem; letter-spacing:2px;">${hearts}</div>
+              ${!session.submitted && bs.playerHp < bs.playerMaxHp && invPotion > 0
+                ? `<button class="btn btn-gold btn-sm" id="btn-use-potion" style="margin-top:4px;">🧪 ดื่มฟื้น +1 HP (เหลือ ${invPotion})</button>`
+                : ''}
+            </div>
+          </div>
+          <div style="margin-top:10px;">
+            <div class="row-between" style="font-size:0.82rem; margin-bottom:4px;">
+              <span>🩸 เลือดบอส (Boss HP)</span>
+              <strong>${bs.hp} / ${bs.maxHp}</strong>
+            </div>
+            <div class="progress-track" style="height:10px; background:rgba(255,255,255,0.18);">
+              <div class="progress-fill" style="width:${bossPct}%; background:linear-gradient(90deg, #EF4444, #F97316);"></div>
+            </div>
+          </div>
+          <div class="boss-event-log">${escapeHtml(bs.lastEvent)}</div>
+        </div>
+      `;
+    })() : '';
+
+    const skillsBarHtml = session.skillsAllowed && !session.submitted ? `
+      <div class="rpg-skill-bar">
+        <div class="row-wrap" style="gap:8px; align-items:center;">
+          <span style="font-size:0.82rem; font-weight:700; color:var(--text-secondary);">⚡ สกิลสนามฝึก:</span>
+          <button class="btn btn-outline btn-sm" id="btn-skill-5050" ${isAnswered || eliminatedSet.size > 0 || total5050Avail <= 0 ? 'disabled' : ''}>
+            ✂️ ตัดช้อยส์ 50/50 (${total5050Avail})
+          </button>
+          <button class="btn btn-outline btn-sm" id="btn-skill-vision" ${isAnswered || visionShown || session.skillCharges.lawVision <= 0 ? 'disabled' : ''}>
+            📜 เนตรตัวบท (${session.skillCharges.lawVision})
+          </button>
+          <span class="badge ${session.skillCharges.comboShield > 0 ? 'badge-info' : ''}" title="ทำงานอัตโนมัติเมื่อตอบผิด">
+            🛡️ โล่กันคอมโบ: ${session.skillCharges.comboShield}
+          </span>
+          ${invXp2x > 0 && !(curRpg.xp2xRemaining > 0)
+            ? `<button class="btn btn-gold btn-sm" id="btn-skill-xp2x">⚡ ดื่ม XP x2 (${invXp2x})</button>`
+            : ''}
+          ${curRpg.xp2xRemaining > 0
+            ? `<span class="badge badge-gold">⚡ XP x2 (เหลือ ${curRpg.xp2xRemaining} ข้อ)</span>`
+            : ''}
+        </div>
+        ${curCombo >= 2 ? `<span class="badge badge-danger rpg-combo-pill">🔥 ${curCombo} COMBO!</span>` : ''}
+      </div>
+    ` : (!session.skillsAllowed && !session.submitted ? `
+      <div class="rpg-skill-bar" style="opacity:0.82;">
+        <span style="font-size:0.82rem; color:var(--text-muted);">🏛️ โหมดสอบจำลองจริง: ปิดสกิลตัวช่วยเพื่อวัดคะแนน ภาค ข. 200 คะแนนแท้จริง (ยังได้ XP & เหรียญปกติเมื่อส่งกระดาษคำตอบ!)</span>
+      </div>
+    ` : '');
+
     container.innerHTML = `
       <div>
+        ${bossHudHtml}
         <div class="exam-timer-bar">
           <div>
             <div style="font-size:0.82rem; opacity:0.75;">${escapeHtml(session.label)}</div>
             <div style="font-weight:600;">ข้อที่ ${session.currentIndex + 1} / ${session.questions.length} • ตอบแล้ว ${answeredCount} ข้อ</div>
           </div>
           <div class="row-wrap">
+            ${curCombo >= 2 ? `<span class="badge" style="background:#EA580C; color:#fff;">🔥 ${curCombo} COMBO</span>` : ''}
             <div class="timer-display" id="live-exam-timer" title="${timerLabel}">⏱️ ${formatSeconds(timerSec)}</div>
             ${!session.submitted
               ? `<button class="btn btn-gold btn-sm" id="btn-submit-exam">ส่งกระดาษคำตอบ</button>`
@@ -405,6 +540,7 @@ export function renderExam(container, { params = {}, navigate }) {
             <button class="btn btn-outline btn-sm" id="btn-exit-exam" style="background:rgba(255,255,255,0.1); color:#fff; border-color:rgba(255,255,255,0.25);">ออก</button>
           </div>
         </div>
+        ${skillsBarHtml}
 
         <div class="exam-layout">
           <!-- Question Card -->
@@ -424,16 +560,24 @@ export function renderExam(container, { params = {}, navigate }) {
               ${session.currentIndex + 1}. ${escapeHtml(q.question)}
             </div>
 
+            ${visionShown && !showExplain ? `
+              <div class="tip-callout" style="margin-bottom:14px; border-left:4px solid var(--gold-500);">
+                📜 <strong>เนตรตัวบท (คำใบ้):</strong> อ้างอิง ${escapeHtml(q.citation)}
+              </div>
+            ` : ''}
+
             <div class="options-list">
               ${q.options.map((opt, idx) => {
+                const isEliminated = eliminatedSet.has(idx) && !showExplain;
                 let cls = 'option-btn';
+                if (isEliminated) cls += ' eliminated';
                 if (showExplain) {
                   if (idx === q.answerIndex) cls += ' correct';
                   else if (idx === picked && picked !== q.answerIndex) cls += ' wrong';
                 } else if (idx === picked) {
                   cls += ' selected';
                 }
-                const disabled = showExplain ? 'disabled' : '';
+                const disabled = showExplain || isEliminated ? 'disabled' : '';
                 return `
                   <button class="${cls}" data-opt-index="${idx}" ${disabled}>
                     <span class="option-letter">${THAI_OPTION_LABELS[idx]}</span>
@@ -502,12 +646,89 @@ export function renderExam(container, { params = {}, navigate }) {
       </div>
     `;
 
+    container.querySelector('#btn-skill-5050')?.addEventListener('click', () => {
+      if (isAnswered || eliminatedSet.size > 0) return;
+      if (session.skillCharges.fiftyFifty > 0) {
+        session.skillCharges.fiftyFifty -= 1;
+        playSfx('skill', getState().rpg?.sfxEnabled !== false);
+      } else if (useRpgInventoryItem('item-5050')) {
+        // Consumed emergency ticket from inventory
+      } else {
+        return;
+      }
+      const wrongIdxs = shuffleArray([0, 1, 2, 3].filter(i => i !== q.answerIndex)).slice(0, 2);
+      session.eliminatedByQ[session.currentIndex] = new Set(wrongIdxs);
+      showToast('✂️ ตัดช้อยส์ลวงออก 2 ข้อแล้ว!');
+      renderActiveQuestion();
+    });
+
+    container.querySelector('#btn-skill-vision')?.addEventListener('click', () => {
+      if (isAnswered || visionShown || session.skillCharges.lawVision <= 0) return;
+      session.skillCharges.lawVision -= 1;
+      session.visionByQ[session.currentIndex] = true;
+      playSfx('skill', getState().rpg?.sfxEnabled !== false);
+      showToast('📜 เปิดเนตรตัวบท! แสดงมาตราอ้างอิงแล้ว');
+      renderActiveQuestion();
+    });
+
+    container.querySelector('#btn-skill-xp2x')?.addEventListener('click', () => {
+      if (useRpgInventoryItem('item-xp2x')) {
+        renderActiveQuestion();
+      }
+    });
+
+    container.querySelector('#btn-use-potion')?.addEventListener('click', () => {
+      if (!session.bossState || session.bossState.playerHp >= session.bossState.playerMaxHp) return;
+      if (useRpgInventoryItem('item-potion')) {
+        session.bossState.playerHp = Math.min(session.bossState.playerMaxHp, session.bossState.playerHp + 1);
+        session.bossState.lastEvent = '🧪 ดื่มน้ำยาฟื้นพลังใจ! ฟื้นหัวใจ +1 ดวงแล้ว!';
+        session.bossState.lastEventType = 'idle';
+        showToast('🧪 ฟื้นพลังใจ +1 ❤️ แล้ว!');
+        renderActiveQuestion();
+      }
+    });
+
     container.querySelectorAll('[data-opt-index]').forEach(btn => {
       btn.addEventListener('click', () => {
         const chosen = Number(btn.dataset.optIndex);
         session.answers[session.currentIndex] = chosen;
         if (session.instantFeedback) {
-          recordQuestionAnswer(q.id, chosen === q.answerIndex);
+          const isCorrect = chosen === q.answerIndex;
+          let shielded = false;
+          if (!isCorrect && session.skillsAllowed && session.skillCharges.comboShield > 0) {
+            session.skillCharges.comboShield -= 1;
+            shielded = true;
+            showToast('🛡️ โล่กันคอมโบทำงาน! รักษาคอมโบและบล็อกดาเมจไว้ได้!');
+          }
+          recordQuestionAnswer(q.id, isCorrect, { difficulty: q.difficulty, shielded });
+
+          if (session.bossState) {
+            const bs = session.bossState;
+            const comboNow = getState().rpg?.currentCombo || 0;
+            if (isCorrect) {
+              const dmg = comboNow >= 3 ? 2 : 1;
+              bs.hp = Math.max(0, bs.hp - dmg);
+              bs.lastEventType = 'hit';
+              bs.lastEvent = dmg >= 2
+                ? `💥 CRITICAL HIT!! คอมโบ ${comboNow} ซัดเลือดบอสลด -${dmg}!`
+                : `⚔️ โจมตีเข้าเป้า! เลือดบอสลด -1 (เหลือ ${bs.hp}/${bs.maxHp})`;
+              if (bs.hp <= 0) {
+                submitExam(false);
+                return;
+              }
+            } else if (shielded) {
+              bs.lastEventType = 'idle';
+              bs.lastEvent = '🛡️ โล่กันคอมโบช่วยบล็อกการสวนกลับของบอสไว้ได้ ไม่เสียหัวใจ!';
+            } else {
+              bs.playerHp = Math.max(0, bs.playerHp - 1);
+              bs.lastEventType = 'damage';
+              bs.lastEvent = `👹 ${session.boss.name} โจมตีสวนกลับ! เสียหัวใจ 1 ดวง (เหลือ ${bs.playerHp}/${bs.playerMaxHp} ❤️)`;
+              if (bs.playerHp <= 0) {
+                submitExam(false);
+                return;
+              }
+            }
+          }
         }
         renderActiveQuestion();
       });
@@ -594,8 +815,30 @@ export function renderExam(container, { params = {}, navigate }) {
     const hit80 = percent >= 80;
     const passed = percent >= 60;
 
+    const bossOutcomeHtml = session.boss && session.bossState ? `
+      <div class="card" style="border-left:5px solid ${session.bossState.outcome === 'victory' ? 'var(--success)' : 'var(--danger)'}; background:${session.bossState.outcome === 'victory' ? 'var(--success-bg)' : 'var(--danger-bg)'};">
+        <div class="row-between">
+          <div>
+            <h3 class="card-title" style="font-size:1.2rem;">
+              ${session.bossState.outcome === 'victory'
+                ? `👑 ชัยชนะเด็ดขาด! ปราบ ${escapeHtml(session.boss.name)} สำเร็จแล้ว!`
+                : `💀 พ่ายแพ้ต่อ ${escapeHtml(session.boss.name)} — หัวใจหมดก่อนปราบบอส!`}
+            </h3>
+            <p style="font-size:0.92rem; margin-top:6px;">
+              ${escapeHtml(session.bossState.outcome === 'victory' ? session.boss.defeatQuote : session.boss.taunt)}
+            </p>
+          </div>
+          <div class="row-wrap" style="gap:8px;">
+            <button class="btn btn-danger btn-sm" id="res-retry-boss">🔄 ท้าดวลบอสอีกรอบ</button>
+            <button class="btn btn-gold btn-sm" id="res-go-rpg-bosses">👹 กลับสู่ Boss Arena</button>
+          </div>
+        </div>
+      </div>
+    ` : '';
+
     container.innerHTML = `
       <div class="stack-md">
+        ${bossOutcomeHtml}
         <div class="hero-banner">
           <div>
             <div class="hero-badge">${hit80 ? '🏆 สุดยอด! ทะลุเป้าหมาย 80%+ ติดบัญชีต้นๆ!' : passed ? '👍 ผ่านเกณฑ์ 60% แล้ว (เร่งอีกนิดให้ถึง 80%+!)' : '💪 ยังต่ำกว่า 60% — ต้องรีบอุดรอยรั่ว'}</div>
@@ -664,10 +907,18 @@ export function renderExam(container, { params = {}, navigate }) {
       renderActiveQuestion();
     });
     container.querySelector('#res-new-exam')?.addEventListener('click', () => renderSetup());
+    container.querySelector('#res-retry-boss')?.addEventListener('click', () => {
+      if (session.boss) startBossSession(session.boss.id);
+    });
+    container.querySelector('#res-go-rpg-bosses')?.addEventListener('click', () => {
+      navigate('rpg', { tab: 'bosses' });
+    });
   }
 
-  // Handle deep-linked quick start from dashboard
-  if (params.autoMode === 'official50') {
+  // Handle deep-linked quick start from dashboard or RPG Boss Arena
+  if (params.autoMode === 'boss' && params.bossId) {
+    startBossSession(params.bossId);
+  } else if (params.autoMode === 'official50') {
     startSession({
       label: 'สอบจำลองสัดส่วนจริง ภาค ข. 200 คะแนน (50 ข้อ: หมวด 1=20 / หมวด 2=30)',
       mode: 'official',

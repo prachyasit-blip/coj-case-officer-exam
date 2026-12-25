@@ -1,5 +1,5 @@
 import { EXAM_INFO, SUBJECTS } from '../../data/syllabus.js';
-import { computeAnalytics, getState, isDailyCompletedToday } from '../storage.js';
+import { computeAnalytics, getState, isDailyCompletedToday, getRpgOverview } from '../storage.js';
 import { escapeHtml, formatThaiDate } from '../utils.js';
 
 function renderScoreChart(history) {
@@ -64,6 +64,7 @@ export function renderDashboard(container, { navigate }) {
     : 0;
   const subjectsHit80 = stats.subjectMetrics.filter(s => s.answered > 0 && s.accuracy >= 80).length;
   const dailyDone = isDailyCompletedToday();
+  const { rpg, levelInfo, quests, bossesDefeatedCount } = getRpgOverview();
 
   const renderSubjectRow = (sub) => {
     const statusBadge = sub.answered === 0
@@ -117,6 +118,38 @@ export function renderDashboard(container, { navigate }) {
           <button class="btn btn-outline btn-lg" id="dash-review-wrong" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.3);">
             🎯 เก็บตกข้อผิด (${stats.wrongCount})
           </button>
+        </div>
+      </section>
+
+      <!-- RPG Hero Status & Quick Arena Strip -->
+      <section class="rpg-dash-strip">
+        <div class="rpg-dash-left">
+          <div class="rpg-dash-badge" style="border-color:${levelInfo.rank.color};">
+            <span>${levelInfo.rank.icon}</span>
+            <strong>Lv.${levelInfo.level}</strong>
+          </div>
+          <div style="flex:1; min-width:210px;">
+            <div class="row-wrap" style="gap:6px; margin-bottom:3px;">
+              <strong>${escapeHtml(levelInfo.rank.title)}</strong>
+              ${rpg.equippedTitle ? `<span class="badge badge-gold">${escapeHtml(rpg.equippedTitle)}</span>` : ''}
+              <span class="badge">💰 ${rpg.gold || 0}</span>
+              ${rpg.skillPoints > 0 ? `<span class="badge badge-danger">⚡ +${rpg.skillPoints} SP รออัปสกิล!</span>` : ''}
+            </div>
+            <div class="row-between" style="font-size:0.8rem; color:var(--text-muted); margin-bottom:4px;">
+              <span>XP: ${levelInfo.currentXp} / ${levelInfo.nextLevelXp} (อีก ${levelInfo.nextLevelXp - levelInfo.currentXp} XP เลเวลอัป!)</span>
+              <span>👹 ปราบบอส ${bossesDefeatedCount}/8 • 🔥 คอมโบสูงสุด ${rpg.bestCombo || 0}</span>
+            </div>
+            <div class="progress-track" style="height:8px;">
+              <div class="progress-fill gold" style="width:${levelInfo.percent}%;"></div>
+            </div>
+          </div>
+        </div>
+        <div class="row-wrap" style="gap:8px;">
+          <button class="btn ${quests.claimableCount > 0 ? 'btn-gold rpg-pulse-btn' : 'btn-outline'} btn-sm" id="dash-go-quests">
+            📋 เควส ${quests.claimableCount > 0 ? `(🎁 รับ ${quests.claimableCount}!)` : ''}
+          </button>
+          <button class="btn btn-danger btn-sm" id="dash-go-bosses">👹 สู้บอส 8 วิชา</button>
+          <button class="btn btn-primary btn-sm" id="dash-go-skills">⚡ สกิล (${rpg.skillPoints || 0} SP)</button>
         </div>
       </section>
 
@@ -251,6 +284,9 @@ export function renderDashboard(container, { navigate }) {
   container.querySelector('#dash-go-podcasts')?.addEventListener('click', () => navigate('podcasts'));
   container.querySelector('#dash-go-flashcards')?.addEventListener('click', () => navigate('flashcards'));
   container.querySelector('#dash-go-planner')?.addEventListener('click', () => navigate('planner'));
+  container.querySelector('#dash-go-quests')?.addEventListener('click', () => navigate('rpg', { tab: 'quests' }));
+  container.querySelector('#dash-go-bosses')?.addEventListener('click', () => navigate('rpg', { tab: 'bosses' }));
+  container.querySelector('#dash-go-skills')?.addEventListener('click', () => navigate('rpg', { tab: 'skills' }));
 
   container.querySelectorAll('[data-practice-subject]').forEach(btn => {
     btn.addEventListener('click', () => {

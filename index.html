@@ -52,11 +52,32 @@
         </div>
       </div>
 
+      <!-- Mini Hero RPG Status Card -->
+      <button type="button" class="sidebar-rpg-card" id="sidebar-rpg-card" title="เปิดหน้าเกม RPG เควส สกิล และศึกปราบบอส">
+        <div class="row-between" style="width:100%;">
+          <span id="sidebar-rpg-lv" class="sidebar-rpg-lv">🌱 Lv.1</span>
+          <span id="sidebar-rpg-gold" class="sidebar-rpg-gold">💰 80</span>
+        </div>
+        <div id="sidebar-rpg-rank" class="sidebar-rpg-rank">นิสิตฝึกหัดแห่งศาลยุติธรรม</div>
+        <div class="progress-track" style="height:6px; background:rgba(255,255,255,0.14); width:100%;">
+          <div class="progress-fill gold" id="sidebar-rpg-xpbar" style="width:0%"></div>
+        </div>
+        <div class="row-between" style="width:100%; font-size:0.74rem; opacity:0.84;">
+          <span id="sidebar-rpg-xptext">0/120 XP</span>
+          <span id="sidebar-rpg-sp" style="color:#FDE68A; font-weight:700;">⚡ 1 SP</span>
+        </div>
+      </button>
+
       <!-- Nav Links -->
       <nav class="sidebar-nav">
         <button class="nav-item active" data-route="dashboard">
           <span class="nav-icon">📊</span>
           <span class="nav-label">แดชบอร์ดภาพรวม</span>
+        </button>
+        <button class="nav-item" data-route="rpg">
+          <span class="nav-icon">🎮</span>
+          <span class="nav-label">เกม RPG & เควส</span>
+          <span class="nav-badge" id="badge-rpg-claim" style="background:var(--gold-500); color:#091326;" hidden>0</span>
         </button>
         <button class="nav-item" data-route="exam">
           <span class="nav-icon">⏱️</span>
@@ -134,6 +155,9 @@
       <button class="bottom-nav-item active" data-route="dashboard">
         <span>📊</span><small>หน้าหลัก</small>
       </button>
+      <button class="bottom-nav-item" data-route="rpg">
+        <span>🎮</span><small>เกม RPG</small>
+      </button>
       <button class="bottom-nav-item" data-route="exam">
         <span>⏱️</span><small>สอบจำลอง</small>
       </button>
@@ -142,9 +166,6 @@
       </button>
       <button class="bottom-nav-item" data-route="podcasts">
         <span>🎧</span><small>พอดแคสต์</small>
-      </button>
-      <button class="bottom-nav-item" data-route="flashcards">
-        <span>🃏</span><small>การ์ดจำ</small>
       </button>
     </nav>
   </div>
