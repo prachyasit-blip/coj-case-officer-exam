@@ -2,7 +2,7 @@ import { QUESTIONS } from '../data/questions.js';
 import { FLASHCARDS } from '../data/flashcards.js';
 import { SUMMARIES } from '../data/summaries.js';
 import { SUBJECTS } from '../data/syllabus.js';
-import { STUDY_PLAN_PHASES } from '../data/studyPlan.js';
+import { STUDY_PLAN_PHASES, getPlanDay } from '../data/studyPlan.js';
 import { RPG_SKILLS, RPG_BOSSES, SHOP_ITEMS } from '../data/rpgData.js';
 import {
   createInitialRpgState,
@@ -91,6 +91,8 @@ function createInitialState() {
     ],
     // dayNumber (string) -> true
     completedPlanDays: {},
+    // dayNumber (string) -> { [blockIdx]: true }
+    completedPlanBlocks: {},
     // [{ id, date, mode, subjectId, total, correct, percent, durationSec }]
     examHistory: [],
     // dateKey -> minutes
@@ -505,6 +507,79 @@ export function savePersonalNote(note) {
 export function deletePersonalNote(id) {
   state.personalNotes = state.personalNotes.filter(n => n.id !== id);
   saveState();
+}
+
+export function getPlanBlockDone(dayNumber, blockIdx) {
+  const key = String(dayNumber);
+  if (state.completedPlanDays?.[key]) return true;
+  return !!(state.completedPlanBlocks?.[key]?.[blockIdx]);
+}
+
+export function completePlanBlock(dayNumber, blockIdx, logMins = 0) {
+  const key = String(dayNumber);
+  if (!state.completedPlanBlocks || typeof state.completedPlanBlocks !== 'object') {
+    state.completedPlanBlocks = {};
+  }
+  if (!state.completedPlanBlocks[key] || typeof state.completedPlanBlocks[key] !== 'object') {
+    state.completedPlanBlocks[key] = {};
+  }
+  const alreadyDone = !!state.completedPlanBlocks[key][blockIdx];
+  state.completedPlanBlocks[key][blockIdx] = true;
+
+  const dayObj = getPlanDay(dayNumber);
+  const totalBlocks = dayObj?.blocks?.length || 0;
+  let allDone = totalBlocks > 0;
+  for (let i = 0; i < totalBlocks; i++) {
+    if (!state.completedPlanBlocks[key][i]) {
+      allDone = false;
+      break;
+    }
+  }
+
+  let dayJustCompleted = false;
+  if (allDone && !state.completedPlanDays[key]) {
+    state.completedPlanDays[key] = true;
+    dayJustCompleted = true;
+  }
+
+  if (!alreadyDone && logMins > 0) {
+    const today = getTodayKey();
+    state.studyMinutesByDate[today] = (state.studyMinutesByDate[today] || 0) + logMins;
+  }
+
+  const rpg = ensureRpgState(state);
+  if (dayJustCompleted) {
+    if (!rpg.rewardedDays) rpg.rewardedDays = {};
+    if (!rpg.rewardedDays[key]) {
+      rpg.rewardedDays[key] = true;
+      awardRpgReward({ baseXp: 90, baseGold: 45, floatLabel: `🏆 จบแผนวันที่ ${dayNumber} ครบ 3 ชม.!`, sfx: 'quest' });
+      return { dayJustCompleted: true, allDone: true };
+    }
+  } else if (!alreadyDone) {
+    awardRpgReward({ baseXp: 35, baseGold: 15, floatLabel: `✅ จบขั้นที่ ${blockIdx + 1}!`, sfx: 'correct' });
+    return { dayJustCompleted: false, allDone };
+  }
+
+  saveState();
+  return { dayJustCompleted, allDone };
+}
+
+export function togglePlanBlock(dayNumber, blockIdx) {
+  const key = String(dayNumber);
+  if (!state.completedPlanBlocks || typeof state.completedPlanBlocks !== 'object') {
+    state.completedPlanBlocks = {};
+  }
+  if (!state.completedPlanBlocks[key] || typeof state.completedPlanBlocks[key] !== 'object') {
+    state.completedPlanBlocks[key] = {};
+  }
+  if (state.completedPlanBlocks[key][blockIdx]) {
+    delete state.completedPlanBlocks[key][blockIdx];
+    if (state.completedPlanDays[key]) delete state.completedPlanDays[key];
+    saveState();
+    return false;
+  }
+  completePlanBlock(dayNumber, blockIdx, 0);
+  return true;
 }
 
 export function togglePlanDay(dayNumber) {

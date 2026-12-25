@@ -47,7 +47,7 @@ function getDayCalendarLabel(dayNum, dateStr) {
   return d.toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' });
 }
 
-export function renderPlanner(container, { params = {}, navigate }) {
+export function renderPlanner(container, { params = {}, navigate, startGuidedStep }) {
   let activeTab = params.tab || 'schedule'; // guideline | schedule | pomodoro
   let phaseFilter = 'all';
 
@@ -280,6 +280,7 @@ export function renderPlanner(container, { params = {}, navigate }) {
                           ${d.podcastHint ? `<div style="font-size:0.81rem; color:var(--text-muted); margin:6px 0 8px;">${escapeHtml(d.podcastHint)}</div>` : ''}
 
                           <div class="row-wrap" style="gap:8px;">
+                            <button class="btn btn-gold btn-sm" data-plan-guided="${d.day}">🚀 เริ่มนำทางอัตโนมัติ (3 ชม.)</button>
                             ${specialBtn}
                             <button class="btn btn-outline btn-sm" data-plan-read="${d.subjectId}">📖 อ่านสรุปวิชานี้</button>
                             <button class="btn btn-outline btn-sm" data-plan-exam="${d.subjectId}">📝 ฝึกข้อสอบวิชานี้</button>
@@ -433,6 +434,9 @@ export function renderPlanner(container, { params = {}, navigate }) {
       });
     });
 
+    container.querySelectorAll('[data-plan-guided]').forEach(btn => {
+      btn.addEventListener('click', () => startGuidedStep?.(Number(btn.dataset.planGuided), 0));
+    });
     container.querySelectorAll('[data-plan-read]').forEach(btn => {
       btn.addEventListener('click', () => navigate('notes', { subjectId: btn.dataset.planRead }));
     });

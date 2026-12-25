@@ -4,9 +4,11 @@ import {
   setTheme,
   setFontSize,
   computeAnalytics,
-  getRpgOverview
+  getRpgOverview,
+  completePlanBlock
 } from './storage.js';
-import { formatThaiDate, closeModal, stopSpeech, showToast } from './utils.js';
+import { getPlanDay } from '../data/studyPlan.js';
+import { escapeHtml, formatSeconds, formatThaiDate, closeModal, stopSpeech, showToast } from './utils.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderRpg, stopRpgTimers } from './views/rpg.js';
 import { renderExam, stopExamTimer } from './views/exam.js';
@@ -72,6 +74,111 @@ const ROUTES = {
 };
 
 let currentRoute = 'dashboard';
+
+// Guided 3-Hour Autopilot Session
+let guidedSession = null; // { dayNum, blockIdx, startedAt }
+let guidedTimerInterval = null;
+const guidedBarEl = document.getElementById('guided-autopilot-bar');
+
+function stopGuidedTimer() {
+  if (guidedTimerInterval) {
+    clearInterval(guidedTimerInterval);
+    guidedTimerInterval = null;
+  }
+}
+
+export function stopGuidedSession() {
+  stopGuidedTimer();
+  guidedSession = null;
+  if (guidedBarEl) {
+    guidedBarEl.hidden = true;
+    guidedBarEl.innerHTML = '';
+  }
+}
+
+function renderGuidedBar() {
+  if (!guidedBarEl) return;
+  if (!guidedSession) {
+    guidedBarEl.hidden = true;
+    return;
+  }
+  const day = getPlanDay(guidedSession.dayNum);
+  const block = day?.blocks?.[guidedSession.blockIdx];
+  if (!day || !block) {
+    stopGuidedSession();
+    return;
+  }
+  const totalSteps = day.blocks.length;
+  const stepNum = guidedSession.blockIdx + 1;
+  const isLast = stepNum >= totalSteps;
+  const nextBlock = !isLast ? day.blocks[guidedSession.blockIdx + 1] : null;
+  const elapsedSec = Math.max(0, Math.floor((Date.now() - guidedSession.startedAt) / 1000));
+
+  guidedBarEl.hidden = false;
+  guidedBarEl.innerHTML = `
+    <div class="guided-bar-inner">
+      <div class="guided-bar-info">
+        <div class="row-wrap" style="gap:6px; align-items:center;">
+          <span class="guided-bar-pill">🎯 โหมดนำทาง 3 ชม./วัน</span>
+          <strong style="font-size:0.9rem;">วันที่ ${day.day}/15 • ขั้นที่ ${stepNum}/${totalSteps} (${escapeHtml(block.slot)})</strong>
+          <span class="guided-bar-timer" id="guided-bar-timer">⏱️ ${formatSeconds(elapsedSec)}</span>
+        </div>
+        <div class="guided-bar-desc">${block.icon} ${escapeHtml(block.btnLabel || block.text)}</div>
+      </div>
+      <div class="row-wrap" style="gap:8px; align-items:center;">
+        <button class="btn btn-gold btn-sm" id="guided-next-btn">
+          ${isLast
+            ? `🏆 เสร็จขั้นสุดท้าย! จบภารกิจวันที่ ${day.day} ครบ 3 ชม.`
+            : `✅ เสร็จขั้นนี้ → ไปต่อขั้นที่ ${stepNum + 1}/${totalSteps}: ${escapeHtml(nextBlock.btnLabel || nextBlock.slot)} ▶`}
+        </button>
+        <button class="btn btn-outline btn-sm" id="guided-close-btn" style="background:rgba(255,255,255,0.1); color:#fff; border-color:rgba(255,255,255,0.28);">✕ ปิดแถบ</button>
+      </div>
+    </div>
+  `;
+
+  guidedBarEl.querySelector('#guided-next-btn')?.addEventListener('click', () => {
+    completePlanBlock(day.day, guidedSession.blockIdx, block.mins || 60);
+    if (!isLast) {
+      showToast(`✅ เสร็จขั้นที่ ${stepNum}/${totalSteps} แล้ว! (+${block.mins || 60} น.) พาไปต่อขั้นที่ ${stepNum + 1} อัตโนมัติ!`);
+      startGuidedStep(day.day, guidedSession.blockIdx + 1);
+    } else {
+      stopGuidedSession();
+      showToast(`🏆 สุดยอด! คุณทำภารกิจวันที่ ${day.day} ครบ 3 ชม. เรียบร้อยแล้ว! (+90 XP)`);
+      navigate('dashboard');
+    }
+  });
+
+  guidedBarEl.querySelector('#guided-close-btn')?.addEventListener('click', () => {
+    stopGuidedSession();
+    showToast('ปิดแถบนำทางแล้ว (กลับมาเริ่มต่อได้ทุกเมื่อที่หน้าแดชบอร์ด)');
+  });
+}
+
+export function startGuidedStep(dayNum, blockIdx = 0) {
+  const day = getPlanDay(dayNum);
+  if (!day || !day.blocks?.length) return;
+  const safeIdx = Math.max(0, Math.min(blockIdx, day.blocks.length - 1));
+  const block = day.blocks[safeIdx];
+
+  guidedSession = {
+    dayNum: day.day,
+    blockIdx: safeIdx,
+    startedAt: Date.now()
+  };
+
+  stopGuidedTimer();
+  guidedTimerInterval = setInterval(() => {
+    if (!guidedSession) return;
+    const tEl = document.getElementById('guided-bar-timer');
+    if (tEl) {
+      const sec = Math.max(0, Math.floor((Date.now() - guidedSession.startedAt) / 1000));
+      tEl.textContent = `⏱️ ${formatSeconds(sec)}`;
+    }
+  }, 1000);
+
+  renderGuidedBar();
+  navigate(block.route || 'notes', block.params || { subjectId: day.subjectId });
+}
 
 const appContent = document.getElementById('app-content');
 const pageTitle = document.getElementById('page-title');
@@ -191,10 +298,11 @@ export function navigate(route, params = {}) {
 
   if (appContent) {
     appContent.innerHTML = '';
-    config.render(appContent, { params, navigate });
+    config.render(appContent, { params, navigate, startGuidedStep });
   }
   window.scrollTo({ top: 0, behavior: 'instant' });
   updateChrome();
+  renderGuidedBar();
 }
 
 // Wire navigation & controls

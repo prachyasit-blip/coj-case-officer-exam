@@ -2470,3 +2470,158 @@ mark.hl {
     print-color-adjust: exact;
   }
 }
+
+
+/* ==================== GUIDED 3-HOUR AUTOPILOT & DASHBOARD MISSION CARD ==================== */
+.guided-autopilot-bar {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  background: linear-gradient(135deg, #0F1E3A 0%, #1E3A5F 100%);
+  color: #fff;
+  border-bottom: 3px solid var(--gold-500);
+  padding: 10px 20px;
+  box-shadow: 0 6px 20px rgba(9, 19, 38, 0.28);
+}
+
+.guided-bar-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.guided-bar-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.guided-bar-pill {
+  background: var(--gold-500);
+  color: #091326;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.guided-bar-timer {
+  background: rgba(255, 255, 255, 0.14);
+  color: #FDE68A;
+  font-family: var(--font-heading);
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.guided-bar-desc {
+  font-size: 0.86rem;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.guided-mission-card {
+  border: 2px solid var(--gold-500);
+  background: linear-gradient(180deg, rgba(200, 155, 60, 0.06) 0%, var(--bg-surface) 38%);
+}
+
+.guided-cta-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  border: 1.5px solid var(--gold-400);
+}
+
+.guided-step-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 11px;
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-surface);
+  transition: all 0.16s ease;
+}
+
+.guided-step-item.current {
+  border-color: var(--gold-500);
+  background: rgba(200, 155, 60, 0.08);
+  box-shadow: 0 2px 10px rgba(200, 155, 60, 0.12);
+}
+
+.guided-step-item.done {
+  border-color: rgba(21, 128, 61, 0.35);
+  background: rgba(21, 128, 61, 0.05);
+}
+
+.day-mini-strip {
+  display: grid;
+  grid-template-columns: repeat(15, minmax(40px, 1fr));
+  gap: 5px;
+  overflow-x: auto;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-color);
+}
+
+.day-mini-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 4px;
+  border-radius: 9px;
+  border: 1.5px solid var(--border-color);
+  background: var(--bg-app);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-size: 0.78rem;
+  line-height: 1.2;
+}
+
+.day-mini-pill small {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.day-mini-pill:hover {
+  border-color: var(--gold-500);
+}
+
+.day-mini-pill.done {
+  background: rgba(21, 128, 61, 0.14);
+  border-color: #15803D;
+  color: #15803D;
+}
+
+.day-mini-pill.today {
+  border-color: #DC2626;
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.18);
+}
+
+.day-mini-pill.selected {
+  background: var(--gold-500);
+  border-color: var(--gold-500);
+  color: #091326;
+}
+
+.day-mini-pill.selected small {
+  color: #091326;
+  font-weight: 700;
+}
+
+@media (max-width: 768px) {
+  .guided-autopilot-bar {
+    padding: 8px 12px;
+  }
+  .guided-step-item {
+    flex-wrap: wrap;
+  }
+}

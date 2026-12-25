@@ -1,4 +1,5 @@
 import { EXAM_INFO, SUBJECTS } from '../../data/syllabus.js';
+import { getAllPlanDays, getRecommendedPlanDay } from '../../data/studyPlan.js';
 import {
   computeAnalytics,
   getState,
@@ -7,9 +8,11 @@ import {
   getDueSrsQuestionIds,
   getNemesisQuestionIds,
   getDueFlashcardIds,
-  getWeakCitationsSummary
+  getWeakCitationsSummary,
+  getPlanBlockDone,
+  togglePlanBlock
 } from '../storage.js';
-import { escapeHtml, formatThaiDate } from '../utils.js';
+import { escapeHtml, formatThaiDate, getTodayKey, showToast } from '../utils.js';
 
 function renderScoreChart(history) {
   if (!history || history.length === 0) {
@@ -57,9 +60,28 @@ function renderScoreChart(history) {
   `;
 }
 
-export function renderDashboard(container, { navigate }) {
+export function renderDashboard(container, { navigate, startGuidedStep }) {
+  const initialState = getState();
+  const initialDay = getRecommendedPlanDay(getTodayKey(), initialState.completedPlanDays);
+  let selectedPlanDayNum = initialDay?.day || 1;
+
+  function render() {
   const state = getState();
   const stats = computeAnalytics();
+  const allPlanDays = getAllPlanDays();
+  const activeDay = allPlanDays.find(d => d.day === selectedPlanDayNum) || allPlanDays[0];
+  const todayKey = getTodayKey();
+  const isSelectedToday = activeDay?.dateStr === todayKey;
+  const activeBlocks = activeDay?.blocks || [];
+  const blockDoneFlags = activeBlocks.map((_, idx) => getPlanBlockDone(activeDay.day, idx));
+  const doneBlockCount = blockDoneFlags.filter(Boolean).length;
+  const nextBlockIdx = blockDoneFlags.findIndex(done => !done);
+  const effectiveStartIdx = nextBlockIdx >= 0 ? nextBlockIdx : 0;
+  const nextBlock = activeBlocks[effectiveStartIdx];
+  const isActiveDayAllDone = activeBlocks.length > 0 && doneBlockCount === activeBlocks.length;
+  const activeDateLabel = activeDay?.dateStr
+    ? new Date(activeDay.dateStr + 'T00:00:00').toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' })
+    : `วันที่ ${activeDay?.day}`;
 
   const weakest = [...stats.subjectMetrics]
     .sort((a, b) => (a.answered === 0 ? -1 : a.accuracy) - (b.answered === 0 ? -1 : b.accuracy))
@@ -116,21 +138,111 @@ export function renderDashboard(container, { navigate }) {
       <!-- Hero Banner -->
       <section class="hero-banner">
         <div>
-          <div class="hero-badge">⚖️ ${escapeHtml(EXAM_INFO.partLabel)} • คะแนนเต็ม ${EXAM_INFO.totalScore} คะแนน</div>
+          <div class="hero-badge">📢 วันสอบจริง: เสาร์ที่ 9 ม.ค. 2570 • ${escapeHtml(EXAM_INFO.partLabel)}</div>
           <h2 class="hero-title">${escapeHtml(EXAM_INFO.projectName)}</h2>
           <p class="hero-desc">
             ระบบเตรียมสอบครบวงจรสำหรับตำแหน่ง <strong>${escapeHtml(EXAM_INFO.position)}</strong>
-            รวมคลังข้อสอบพร้อมมาตราอ้างอิง สนามสอบจำลองจับเวลา สรุปเนื้อหา Flashcards และแผนอ่านหนังสือ 30 วัน
+            พร้อมแผนนำทางโค้งสุดท้าย <strong>15 วัน (วันละ 3 ชม.)</strong> พาฝึกทีละขั้นตอนอัตโนมัติทันสอบ 9 ม.ค. 70!
           </p>
         </div>
         <div class="row-wrap">
-          <button class="btn btn-gold btn-lg" id="dash-start-mock">🏛️ สอบจำลองสัดส่วนจริง 200 คะแนน</button>
-          <button class="btn btn-outline btn-lg" id="dash-hard-drill" style="background:rgba(220,38,38,0.22); color:#fff; border-color:rgba(248,113,113,0.45);">
-            🔥 เจาะข้อสอบยาก 80%+
+          <button class="btn btn-gold btn-lg" id="dash-hero-start-plan">
+            🚀 เริ่มภารกิจวันนี้ (${activeDay.day}/15 • ขั้นที่ ${effectiveStartIdx + 1}/${activeBlocks.length})
           </button>
-          <button class="btn btn-outline btn-lg" id="dash-review-wrong" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.3);">
+          <button class="btn btn-outline btn-lg" id="dash-start-mock" style="background:rgba(255,255,255,0.12); color:#fff; border-color:rgba(255,255,255,0.3);">
+            🏛️ สอบจำลอง 200 คะแนน
+          </button>
+          <button class="btn btn-outline btn-lg" id="dash-review-wrong" style="background:rgba(220,38,38,0.22); color:#fff; border-color:rgba(248,113,113,0.45);">
             🎯 เก็บตกข้อผิด (${stats.wrongCount})
           </button>
+        </div>
+      </section>
+
+      <!-- 🚀 FRONT-AND-CENTER 15-DAY 3-HOUR GUIDED MISSION CARD -->
+      <section class="card guided-mission-card">
+        <div class="row-between" style="margin-bottom:10px; flex-wrap:wrap; gap:10px;">
+          <div>
+            <div class="row-wrap" style="gap:8px; align-items:center; margin-bottom:4px;">
+              <span class="badge ${isSelectedToday ? 'badge-danger' : 'badge-gold'}">
+                ${isSelectedToday ? '📍 ภารกิจวันนี้!' : '📅 แผนโค้งสุดท้าย'} วันที่ ${activeDay.day}/15 (${escapeHtml(activeDateLabel)})
+              </span>
+              <span class="badge ${isActiveDayAllDone ? 'badge-success' : 'badge-gold'}">
+                ${isActiveDayAllDone ? '✅ สำเร็จครบ 3 ชม. แล้ว!' : `คืบหน้าวันนี้ ${doneBlockCount}/${activeBlocks.length} ขั้นตอน`}
+              </span>
+              <span class="badge">สำเร็จรวม ${stats.completedDaysCount}/${stats.totalPlanDays} วัน</span>
+            </div>
+            <h3 class="card-title" style="font-size:1.12rem;">${escapeHtml(activeDay.title)}</h3>
+          </div>
+          <div class="row-wrap" style="gap:6px;">
+            <button class="btn btn-outline btn-sm" id="dash-plan-prev" ${activeDay.day <= 1 ? 'disabled' : ''}>◀ วันก่อน</button>
+            <button class="btn btn-outline btn-sm" id="dash-plan-next" ${activeDay.day >= allPlanDays.length ? 'disabled' : ''}>วันถัดไป ▶</button>
+            <button class="btn btn-outline btn-sm" id="dash-open-full-plan">📅 ดูตาราง 15 วันเต็ม</button>
+          </div>
+        </div>
+
+        <!-- Big 1-Click Autopilot Start CTA -->
+        <div class="guided-cta-box">
+          <div style="flex:1; min-width:220px;">
+            <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:2px;">
+              ${isActiveDayAllDone
+                ? '🎉 คุณทำภารกิจวันนี้ครบ 3 ชม. แล้ว! กดซ้ำเพื่อทบทวน หรือกด "วันถัดไป ▶" เพื่อลุยล่วงหน้าได้เลย'
+                : '💡 กดปุ่มนี้ปุ่มเดียว ระบบจะพาเปิดเนื้อหา/ข้อสอบทีละขั้น พอเสร็จแล้วกด "ไปต่อขั้นถัดไป" อัตโนมัติครบ 3 ชม.!'}
+            </div>
+            <strong style="font-size:0.96rem; color:var(--text-primary);">
+              ${isActiveDayAllDone
+                ? `🏆 ครบทุกขั้นตอนของวันที่ ${activeDay.day} แล้ว!`
+                : `👉 ขั้นตอนถัดไป (${effectiveStartIdx + 1}/${activeBlocks.length}): ${nextBlock.icon} ${escapeHtml(nextBlock.btnLabel || nextBlock.slot)}`}
+            </strong>
+          </div>
+          <button class="btn btn-gold btn-lg" id="dash-guided-start-btn" style="white-space:nowrap;">
+            ${isActiveDayAllDone
+              ? (activeDay.day < allPlanDays.length ? `🚀 ลุยต่อวันที่ ${activeDay.day + 1} เลย!` : '🔄 ทบทวนขั้นที่ 1 อีกรอบ')
+              : `🚀 กดเริ่มจากตรงนี้เลย! (ขั้น ${effectiveStartIdx + 1}/${activeBlocks.length})`}
+          </button>
+        </div>
+
+        <!-- 3-Hour Stepper Checklist -->
+        <div class="stack-sm" style="margin:12px 0;">
+          ${activeBlocks.map((b, idx) => {
+            const done = blockDoneFlags[idx];
+            const isCurrent = !done && idx === nextBlockIdx;
+            return `
+              <div class="guided-step-item ${done ? 'done' : ''} ${isCurrent ? 'current' : ''}">
+                <input type="checkbox" class="day-check" data-dash-block="${idx}" ${done ? 'checked' : ''} aria-label="ขั้นที่ ${idx + 1}">
+                <div style="flex:1; min-width:180px;">
+                  <div class="row-wrap" style="gap:6px; align-items:center; margin-bottom:2px;">
+                    <span class="badge ${done ? 'badge-success' : isCurrent ? 'badge-gold' : ''}">
+                      ${done ? '✅ เสร็จแล้ว' : isCurrent ? '👉 เริ่มขั้นนี้' : `ขั้นที่ ${idx + 1}`} • ${b.icon} ${escapeHtml(b.slot)}
+                    </span>
+                  </div>
+                  <div style="font-size:0.88rem; color:var(--text-secondary); ${done ? 'text-decoration:line-through; opacity:0.75;' : ''}">
+                    ${escapeHtml(b.text)}
+                  </div>
+                </div>
+                <button class="btn ${isCurrent ? 'btn-gold' : 'btn-outline'} btn-sm" data-dash-start-block="${idx}">
+                  ${done ? '🔄 ทำซ้ำ' : '▶️ เริ่มขั้นนี้'}
+                </button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        ${activeDay.podcastHint ? `<div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:10px;">${escapeHtml(activeDay.podcastHint)} <button class="btn btn-ghost btn-sm" id="dash-plan-podcast" style="padding:2px 8px; font-size:0.78rem;">🎧 เปิดฟังพอดแคสต์</button></div>` : ''}
+
+        <!-- 15-Day Mini Roadmap Strip -->
+        <div class="day-mini-strip" aria-label="แถบเลือกวันในแผน 15 วัน">
+          ${allPlanDays.map(d => {
+            const dDone = !!state.completedPlanDays[String(d.day)];
+            const dToday = d.dateStr === todayKey;
+            const dSelected = d.day === activeDay.day;
+            const shortDate = d.dateStr ? `${Number(d.dateStr.slice(8, 10))}/${Number(d.dateStr.slice(5, 7))}` : `D${d.day}`;
+            return `
+              <button type="button" class="day-mini-pill ${dDone ? 'done' : ''} ${dToday ? 'today' : ''} ${dSelected ? 'selected' : ''}" data-select-day="${d.day}" title="วันที่ ${d.day}: ${escapeHtml(d.title)}">
+                <strong>${dDone ? '✓' : `D${d.day}`}</strong>
+                <small>${shortDate}</small>
+              </button>
+            `;
+          }).join('')}
         </div>
       </section>
 
@@ -328,6 +440,46 @@ export function renderDashboard(container, { navigate }) {
     </div>
   `;
 
+  // Guided 15-Day Mission Card handlers
+  container.querySelector('#dash-hero-start-plan')?.addEventListener('click', () => {
+    startGuidedStep(activeDay.day, effectiveStartIdx);
+  });
+  container.querySelector('#dash-guided-start-btn')?.addEventListener('click', () => {
+    if (isActiveDayAllDone && activeDay.day < allPlanDays.length) {
+      startGuidedStep(activeDay.day + 1, 0);
+    } else {
+      startGuidedStep(activeDay.day, effectiveStartIdx);
+    }
+  });
+  container.querySelector('#dash-plan-prev')?.addEventListener('click', () => {
+    if (selectedPlanDayNum > 1) { selectedPlanDayNum -= 1; render(); }
+  });
+  container.querySelector('#dash-plan-next')?.addEventListener('click', () => {
+    if (selectedPlanDayNum < allPlanDays.length) { selectedPlanDayNum += 1; render(); }
+  });
+  container.querySelector('#dash-open-full-plan')?.addEventListener('click', () => navigate('planner', { tab: 'schedule' }));
+  container.querySelector('#dash-plan-podcast')?.addEventListener('click', () => navigate('podcasts'));
+
+  container.querySelectorAll('[data-select-day]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectedPlanDayNum = Number(btn.dataset.selectDay);
+      render();
+    });
+  });
+  container.querySelectorAll('[data-dash-block]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const idx = Number(cb.dataset.dashBlock);
+      const checked = togglePlanBlock(activeDay.day, idx);
+      showToast(checked ? `ติ๊กสำเร็จขั้นที่ ${idx + 1} ของวันที่ ${activeDay.day} แล้ว!` : `ยกเลิกเครื่องหมายขั้นที่ ${idx + 1}`);
+      render();
+    });
+  });
+  container.querySelectorAll('[data-dash-start-block]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      startGuidedStep(activeDay.day, Number(btn.dataset.dashStartBlock));
+    });
+  });
+
   container.querySelector('#dash-start-mock')?.addEventListener('click', () => {
     navigate('exam', { autoMode: 'official50' });
   });
@@ -365,4 +517,7 @@ export function renderDashboard(container, { navigate }) {
       navigate('notes', { subjectId: btn.dataset.readSubject });
     });
   });
+  }
+
+  render();
 }
