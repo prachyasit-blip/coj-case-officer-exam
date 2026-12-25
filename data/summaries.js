@@ -1,7 +1,22 @@
 import { SUMMARIES_PART1 } from './summariesPart1.js';
 import { SUMMARIES_PART2 } from './summariesPart2.js';
+import {
+  EXTRA_SUMMARY_SECTIONS,
+  EXTRA_COMPARISON_TABLES,
+  EXTRA_KEY_NUMBERS
+} from './supplementaryAddons.js';
 
-export const SUMMARIES = [...SUMMARIES_PART1, ...SUMMARIES_PART2];
+export const SUMMARIES = [...SUMMARIES_PART1, ...SUMMARIES_PART2].map(sum => {
+  const addon = EXTRA_SUMMARY_SECTIONS[sum.subjectId];
+  if (!addon) return sum;
+  return {
+    ...sum,
+    readMinutes: (sum.readMinutes || 20) + 5,
+    sections: [...sum.sections, addon.section],
+    examples: addon.example ? [...(sum.examples || []), addon.example] : sum.examples,
+    traps: addon.trap ? [...(sum.traps || []), addon.trap] : sum.traps
+  };
+});
 
 export const TARGET_80_STRATEGY = {
   targetPercent: 80,
@@ -76,7 +91,7 @@ export const MNEMONIC_CHEATSHEET = [
   }
 ];
 
-export const COMPARISON_TABLES = [
+const BASE_COMPARISON_TABLES = [
   {
     title: 'ตารางที่ 1: เปรียบเทียบองค์กรบริหารในศาลยุติธรรม (ก.ต. vs ก.บ.ศ. vs ก.ศ.)',
     headers: ['ประเด็นเปรียบเทียบ', 'ก.ต.', 'ก.บ.ศ.', 'ก.ศ.'],
@@ -176,14 +191,16 @@ export const COMPARISON_TABLES = [
   }
 ];
 
-export const KEY_NUMBERS = [
+export const COMPARISON_TABLES = [...BASE_COMPARISON_TABLES, ...EXTRA_COMPARISON_TABLES];
+
+const BASE_KEY_NUMBERS = [
   { number: '300,000 บาท', label: 'เพดานทุนทรัพย์คดีแพ่งที่ผู้พิพากษาคนเดียวในศาลแขวงพิจารณาพิพากษาได้ (และเกณฑ์คดีมโนสาเร่)', ref: 'พระธรรมนูญศาลฯ ม.25 (4) / ป.วิ.พ. ม.189' },
   { number: 'จำคุก ≤ 3 ปี / ปรับ ≤ 60,000', label: 'อัตราโทษอาญาที่ผู้พิพากษาคนเดียวในศาลแขวงพิจารณาได้ (แต่ลงโทษจริงเกิน 6 เดือน / 10,000 บาทไม่ได้)', ref: 'พระธรรมนูญศาลฯ ม.25 (5)' },
   { number: '2 คน (ประจำศาล ≤ 1)', label: 'องค์คณะผู้พิพากษาศาลชั้นต้น (ศาลอุทธรณ์/ฎีกา = 3 คน)', ref: 'พระธรรมนูญศาลฯ ม.26-27' },
   { number: '9 คน / 30 วัน', label: 'องค์คณะศาลฎีกาแผนกคดีอาญาของผู้ดำรงตำแหน่งทางการเมือง 9 คน อุทธรณ์ใน 30 วัน', ref: 'รธน. 2560 ม.195' },
   { number: '2 เท่า / 5 เท่า (≤ 50,000)', label: 'เพดานค่าเสียหายเพื่อการลงโทษในคดีผู้บริโภค (สินค้าไม่ปลอดภัยสูงสุด 2 เท่า)', ref: 'พ.ร.บ.วิธีพิจารณาคดีผู้บริโภค ม.42' },
   { number: '3 ปี / 10 ปี', label: 'อายุความฟ้องคดีสินค้าไม่ปลอดภัย (3 ปีนับแต่รู้ / 10 ปีนับแต่วันขาย — สารสะสม 10 ปีวันรู้)', ref: 'พ.ร.บ.สินค้าไม่ปลอดภัย ม.12' },
-  { number: '10 ปี (สงวนสิทธิแก้คำพิพากษา)', label: 'ระยะเวลาที่ศาลคดีผู้บริโภคสงวนสิทธิแก้ไขคำพิพากษาความเสียหายแก่ร่างกาย/สุขภาพ/อนามัย', ref: 'พ.ร.บ.วิธีพิจารณาคดีผู้บริโภค ม.41' },
+  { number: '10 ปี (สงวนสิทธิแก้คำพิพากษา)', label: 'ระยะเวลาที่ศาลคดีผู้บริโภคสงวนสิทธิแก้ไขคำพิพากษาความเสียหายแก่ร่างกาย/สุขภาพ/อนามัย', ref: 'พ.ร.บ.วิธีพิจารณาคดีผู้บริโภค ม.40' },
   { number: '15 วัน / 6 เดือน', label: 'ปิดหมาย 15 วัน • ยื่นคำให้การ 15 วัน • ขอชนะขาดนัด 15 วัน • ขอพิจารณาใหม่ 15 วัน (ไม่เกิน 6 เดือน)', ref: 'ป.วิ.แพ่ง ม.79, 177, 198, 199 จัตวา' },
   { number: '7 / 48 / 84 วัน', label: 'เพดานฝากขังสูงสุดใน ป.วิ.อาญา (โทษ ≤6ด. = 7 วัน / >6ด.ถึง<10ปี = 48 วัน / ≥10ปี = 84 วัน)', ref: 'ป.วิ.อาญา มาตรา 87' },
   { number: '48 ชั่วโมง', label: 'ระยะเวลาสูงสุดที่พนักงานสอบสวนควบคุมตัวผู้ถูกจับได้ก่อนนำตัวมาขอฝากขังต่อศาล', ref: 'ป.วิ.อาญา มาตรา 87 วรรคสาม' },
@@ -208,3 +225,5 @@ export const KEY_NUMBERS = [
   { number: 'กว่า 2,000 / ≥ 20,000', label: 'เกณฑ์หลักฐานฟ้องร้อง: กู้ยืม > 2,000 บาท (ม.653) • ซื้อขายสังหาฯ ≥ 20,000 บาท (ม.456 ว.3)', ref: 'ป.พ.พ. ม.456 และ ม.653' },
   { number: '60 วัน / 18 ปี / 20 ปี', label: 'แจ้งผู้ค้ำประกันใน 60 วัน (ม.686) • อายุหมั้น/สมรสเท่าเทียม 18 ปี (ม.1448) • บรรลุนิติภาวะ 20 ปี (ม.19)', ref: 'ป.พ.พ. ม.19, 686, 1448 (ฉบับที่ 24)' }
 ];
+
+export const KEY_NUMBERS = [...BASE_KEY_NUMBERS, ...EXTRA_KEY_NUMBERS];

@@ -8,7 +8,7 @@ import {
 } from './storage.js';
 import { formatThaiDate, closeModal, stopSpeech, showToast } from './utils.js';
 import { renderDashboard } from './views/dashboard.js';
-import { renderRpg } from './views/rpg.js';
+import { renderRpg, stopRpgTimers } from './views/rpg.js';
 import { renderExam, stopExamTimer } from './views/exam.js';
 import { renderQBank } from './views/qbank.js';
 import { renderNotes } from './views/notes.js';
@@ -50,7 +50,7 @@ const ROUTES = {
   },
   podcasts: {
     title: 'พอดแคสต์เสียงสรุป (ออกกำลังกาย / ขับรถ)',
-    subtitle: 'เสียงคู่ผู้หญิง-ผู้ชายแบบถาม-ตอบ Active Recall 5 พาร์ทเต็ม (ครบ 4 ขา) ฟังตอนล็อกจอ & โหลด MP3 ได้',
+    subtitle: 'เสียงคู่ผู้หญิง-ผู้ชายแบบถาม-ตอบ Active Recall 6 พาร์ทเต็ม (ครบ 4 ขา + กฎหมายเสริม) ฟังตอนล็อกจอ & โหลด MP3 ได้',
     render: renderPodcasts
   },
   planner: {
@@ -165,6 +165,7 @@ function closeMobileSidebar() {
 export function navigate(route, params = {}) {
   if (!ROUTES[route]) route = 'dashboard';
   stopExamTimer();
+  stopRpgTimers();
   detachFlashcardKeys();
   stopSpeech();
   currentRoute = route;

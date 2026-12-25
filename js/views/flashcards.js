@@ -2,11 +2,12 @@ import { SUBJECTS, getSubjectById } from '../../data/syllabus.js';
 import {
   getAllFlashcards,
   getState,
+  getDueFlashcardIds,
   setFlashcardStatus,
   addCustomFlashcard,
   deleteCustomFlashcard
 } from '../storage.js';
-import { escapeHtml, openModal, closeModal, showToast, speakThai, stopSpeech, isSpeechSupported } from '../utils.js';
+import { escapeHtml, openModal, closeModal, showToast, speakThai, stopSpeech, isSpeechSupported, getTodayKey } from '../utils.js';
 
 let keyListener = null;
 
@@ -17,10 +18,10 @@ export function detachFlashcardKeys() {
   }
 }
 
-export function renderFlashcards(container) {
+export function renderFlashcards(container, { params = {} } = {}) {
   detachFlashcardKeys();
   let subjectFilter = 'all';
-  let statusFilter = 'all'; // all | unmastered | mastered
+  let statusFilter = params.filter === 'due' ? 'due' : 'all'; // all | due | unmastered | mastered
   let currentIndex = 0;
   let flipped = false;
 
@@ -72,9 +73,11 @@ export function renderFlashcards(container) {
 
   function getDeck() {
     const state = getState();
+    const dueSet = new Set(getDueFlashcardIds());
     return getAllFlashcards().filter(c => {
       if (subjectFilter !== 'all' && c.subjectId !== subjectFilter) return false;
       const st = state.flashcardStatus[c.id] || 'new';
+      if (statusFilter === 'due' && !dueSet.has(c.id)) return false;
       if (statusFilter === 'unmastered' && st === 'mastered') return false;
       if (statusFilter === 'mastered' && st !== 'mastered') return false;
       return true;
@@ -84,6 +87,7 @@ export function renderFlashcards(container) {
   function render() {
     const state = getState();
     const allCards = getAllFlashcards();
+    const dueIds = getDueFlashcardIds();
     const deck = getDeck();
     if (currentIndex >= deck.length) currentIndex = Math.max(0, deck.length - 1);
 
@@ -111,6 +115,7 @@ export function renderFlashcards(container) {
             </select>
             <select id="fc-status-filter" class="select">
               <option value="all" ${statusFilter === 'all' ? 'selected' : ''}>แสดงทั้งหมด</option>
+              <option value="due" ${statusFilter === 'due' ? 'selected' : ''}>🔥 ถึงรอบทบทวน SRS วันนี้ (${dueIds.length} ใบ)</option>
               <option value="unmastered" ${statusFilter === 'unmastered' ? 'selected' : ''}>เฉพาะใบที่ยังไม่แม่น (แนะนำ)</option>
               <option value="mastered" ${statusFilter === 'mastered' ? 'selected' : ''}>เฉพาะใบที่จำแม่นแล้ว</option>
             </select>
@@ -127,6 +132,13 @@ export function renderFlashcards(container) {
         ` : (() => {
           const sub = getSubjectById(card.subjectId);
           const status = state.flashcardStatus[card.id] || 'new';
+          const srsInfo = state.flashcardSrs?.[card.id];
+          const today = getTodayKey();
+          const srsBadge = srsInfo?.nextReviewDate
+            ? (srsInfo.nextReviewDate <= today
+              ? '<span class="badge badge-danger">🔥 ถึงรอบทบทวนวันนี้</span>'
+              : `<span class="badge">🧠 รอบถัดไป: อีก ${srsInfo.interval} วัน</span>`)
+            : '';
           const statusLabel = status === 'mastered'
             ? '<span class="badge badge-success">จำแม่นแล้ว</span>'
             : status === 'learning'
@@ -138,6 +150,7 @@ export function renderFlashcards(container) {
                 <span style="font-weight:600; color:var(--text-secondary);">ใบที่ ${currentIndex + 1} / ${deck.length}</span>
                 <div class="row-wrap" style="gap:8px;">
                   ${isSpeechSupported() ? `<button class="btn btn-outline btn-sm" id="btn-tts-fc">🎧 ฟังเสียง</button>` : ''}
+                  ${srsBadge}
                   ${statusLabel}
                   ${card.isCustom ? `<button class="btn btn-ghost btn-sm" id="btn-del-fc" style="color:var(--danger);">ลบการ์ดนี้</button>` : ''}
                 </div>

@@ -1,4 +1,6 @@
-export const FLASHCARDS = [
+import { EXTRA_FLASHCARDS } from './supplementaryAddons.js';
+
+const BASE_FLASHCARDS = [
   // 1. รัฐธรรมนูญ 2560
   {
     id: 'fc-con-1',
@@ -874,3 +876,5 @@ export const FLASHCARDS = [
     citation: 'ป.พ.พ. ม.1656 และ ม.1657'
   }
 ];
+
+export const FLASHCARDS = [...BASE_FLASHCARDS, ...EXTRA_FLASHCARDS];

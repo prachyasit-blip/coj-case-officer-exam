@@ -2040,6 +2040,158 @@ html[data-font="lg"] { font-size: 18px; }
   background: var(--bg-subtle);
 }
 
+.minigame-arena {
+  border-top: 4px solid var(--gold-500);
+}
+
+.minigame-prompt {
+  padding: 22px 20px;
+  border-radius: 14px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.7;
+  text-align: center;
+  color: var(--text-primary);
+}
+
+.blitz-choice-btn {
+  padding: 18px 16px !important;
+  font-size: 1.05rem !important;
+}
+
+.sniper-opt-btn {
+  padding: 14px 16px !important;
+  font-size: 0.96rem !important;
+  font-weight: 600 !important;
+  white-space: normal !important;
+  height: auto !important;
+  line-height: 1.45 !important;
+}
+
+/* ==================== 4-COLOR LEGAL HIGHLIGHTER ==================== */
+.hl-legend-bar {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  margin: 12px 0;
+}
+
+.hl-legend-bar.compact {
+  padding: 7px 10px;
+  margin: 6px 0;
+}
+
+.hl-legend-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.hl-toggle-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hl-toggle-btn.active {
+  border-color: var(--gold-500);
+  background: var(--navy-900);
+  color: #FFFFFF;
+}
+
+[data-theme="dark"] .hl-toggle-btn.active {
+  background: var(--gold-500);
+  color: #091326;
+}
+
+.hl-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease, transform 0.12s ease;
+}
+
+.hl-chip.off {
+  opacity: 0.35;
+  text-decoration: line-through;
+  filter: grayscale(0.7);
+}
+
+.hl-chip:hover {
+  transform: translateY(-1px);
+}
+
+mark.hl {
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-weight: 600;
+  color: inherit;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+/* Light Mode Pastel Highlighter Pen Palette */
+.hl-critical {
+  background: #FEE2E2;
+  color: #991B1B !important;
+  border-bottom: 2px solid #F87171;
+}
+
+.hl-number {
+  background: #FEF3C7;
+  color: #92400E !important;
+  border-bottom: 2px solid #FBBF24;
+}
+
+.hl-statute {
+  background: #DBEAFE;
+  color: #1E40AF !important;
+  border-bottom: 2px solid #60A5FA;
+}
+
+.hl-concept {
+  background: #DCFCE7;
+  color: #166534 !important;
+  border-bottom: 2px solid #4ADE80;
+}
+
+/* Dark Mode Rich High-Contrast Highlights */
+[data-theme="dark"] .hl-critical {
+  background: rgba(239, 68, 68, 0.28);
+  color: #FCA5A5 !important;
+  border-bottom-color: #EF4444;
+}
+
+[data-theme="dark"] .hl-number {
+  background: rgba(245, 158, 11, 0.28);
+  color: #FDE68A !important;
+  border-bottom-color: #F59E0B;
+}
+
+[data-theme="dark"] .hl-statute {
+  background: rgba(59, 130, 246, 0.28);
+  color: #93C5FD !important;
+  border-bottom-color: #60A5FA;
+}
+
+[data-theme="dark"] .hl-concept {
+  background: rgba(34, 197, 94, 0.25);
+  color: #86EFAC !important;
+  border-bottom-color: #4ADE80;
+}
+
 /* Floating +XP Popups */
 .rpg-float-host {
   position: fixed;

@@ -12,7 +12,10 @@ import {
   openModal,
   closeModal,
   showToast,
-  THAI_OPTION_LABELS
+  THAI_OPTION_LABELS,
+  highlightLegalText,
+  renderHighlightLegend,
+  wireHighlightLegend
 } from '../utils.js';
 
 export function renderQBank(container) {
@@ -147,6 +150,7 @@ export function renderQBank(container) {
               <option value="custom">✍️ เฉพาะข้อสอบที่ฉันเพิ่มเอง</option>
             </select>
           </div>
+          <div id="qbank-hl-legend"></div>
         </div>
 
         <!-- Question Cards Container -->
@@ -215,6 +219,12 @@ export function renderQBank(container) {
     const listEl = container.querySelector('#qbank-list');
     if (!listEl) return;
 
+    const legendHost = container.querySelector('#qbank-hl-legend');
+    if (legendHost) {
+      legendHost.innerHTML = renderHighlightLegend(true);
+      wireHighlightLegend(legendHost, () => renderList());
+    }
+
     listEl.innerHTML = filtered.length === 0 ? `
       <div class="card" style="text-align:center; padding:40px 20px; color:var(--text-muted);">
         <div style="font-size:2.2rem; margin-bottom:8px;">🔎</div>
@@ -245,7 +255,7 @@ export function renderQBank(container) {
               </div>
 
               <div style="font-weight:600; font-size:1.03rem; margin-bottom:12px;">
-                ${i + 1}. ${escapeHtml(q.question)}
+                ${i + 1}. ${highlightLegalText(q.question)}
               </div>
 
               <div class="stack-sm" style="gap:6px; margin-bottom:12px;">
@@ -269,8 +279,8 @@ export function renderQBank(container) {
               ${isRevealed ? `
                 <div class="explanation-box">
                   <div class="explanation-citation">เฉลยข้อ ${THAI_OPTION_LABELS[q.answerIndex]}. — ${escapeHtml(q.citation)}</div>
-                  <p>${escapeHtml(q.explanation)}</p>
-                  ${q.tip ? `<div class="tip-callout">💡 <strong>จุดหลอกที่ออกสอบบ่อย:</strong> ${escapeHtml(q.tip)}</div>` : ''}
+                  <p>${highlightLegalText(q.explanation)}</p>
+                  ${q.tip ? `<div class="tip-callout">💡 <strong>จุดหลอกที่ออกสอบบ่อย:</strong> ${highlightLegalText(q.tip)}</div>` : ''}
                   ${note ? `<div style="font-size:0.88rem; color:var(--info);">📝 โน้ตของคุณ: ${escapeHtml(note)}</div>` : ''}
                 </div>
               ` : ''}

@@ -16,7 +16,10 @@ import {
   showToast,
   speakThai,
   stopSpeech,
-  isSpeechSupported
+  isSpeechSupported,
+  highlightLegalText,
+  renderHighlightLegend,
+  wireHighlightLegend
 } from '../utils.js';
 
 export function renderNotes(container, { params = {}, navigate }) {
@@ -95,8 +98,8 @@ export function renderNotes(container, { params = {}, navigate }) {
                 <span class="badge" style="background:${sub.color}18; color:${sub.color};">${sub.icon} ${escapeHtml(sub.shortName)}</span>
               </div>
               <h4 class="card-title" style="font-size:1rem; margin-top:4px;">${escapeHtml(item.title)}</h4>
-              <p style="font-size:0.92rem; color:var(--text-secondary);">${escapeHtml(item.summary)}</p>
-              <div class="tip-callout" style="margin-top:4px;">⚠️ <strong>จุดหลอก:</strong> ${escapeHtml(item.trap)}</div>
+              <p style="font-size:0.92rem; color:var(--text-secondary);">${highlightLegalText(item.summary)}</p>
+              <div class="tip-callout" style="margin-top:4px;">⚠️ <strong>จุดหลอก:</strong> ${highlightLegalText(item.trap)}</div>
             </article>
           `;
         }).join('')}
@@ -168,9 +171,11 @@ export function renderNotes(container, { params = {}, navigate }) {
             ${currentSummary.mentalModel ? `
               <div class="mental-model-box">
                 <div class="mental-model-title">💡 วิธีทำความเข้าใจง่ายๆ ก่อนท่องจำ (เจตนารมณ์กฎหมาย)</div>
-                <p style="font-size:0.95rem;">${escapeHtml(currentSummary.mentalModel)}</p>
+                <p style="font-size:0.95rem;">${highlightLegalText(currentSummary.mentalModel)}</p>
               </div>
             ` : ''}
+
+            ${renderHighlightLegend()}
 
             ${currentSummary.mnemonic ? `
               <div class="mnemonic-box">
@@ -217,7 +222,7 @@ export function renderNotes(container, { params = {}, navigate }) {
                 <div class="legal-section" id="sum-sec-${idx}" data-sec-idx="${idx}">
                   <h4>${escapeHtml(sec.heading)}</h4>
                   <ul>
-                    ${sec.points.map(pt => `<li>${escapeHtml(pt)}</li>`).join('')}
+                    ${sec.points.map(pt => `<li>${highlightLegalText(pt)}</li>`).join('')}
                   </ul>
                 </div>
               `).join('')}
@@ -229,9 +234,9 @@ export function renderNotes(container, { params = {}, navigate }) {
                 <div class="stack-sm">
                   ${currentSummary.examples.map((ex, idx) => `
                     <div class="case-example-card">
-                      <div class="case-example-q">📌 กรณีศึกษาที่ ${idx + 1}: ${escapeHtml(ex.case)}</div>
-                      <div class="case-example-ans"><strong>✅ คำตอบ/แนววินิจฉัย:</strong> ${escapeHtml(ex.answer)}</div>
-                      <div class="case-example-reason">📜 <strong>หลักกฎหมาย:</strong> ${escapeHtml(ex.reason)}</div>
+                      <div class="case-example-q">📌 กรณีศึกษาที่ ${idx + 1}: ${highlightLegalText(ex.case)}</div>
+                      <div class="case-example-ans"><strong>✅ คำตอบ/แนววินิจฉัย:</strong> ${highlightLegalText(ex.answer)}</div>
+                      <div class="case-example-reason">📜 <strong>หลักกฎหมาย:</strong> ${highlightLegalText(ex.reason)}</div>
                     </div>
                   `).join('')}
                 </div>
@@ -244,8 +249,8 @@ export function renderNotes(container, { params = {}, navigate }) {
                 <div class="stack-sm">
                   ${currentSummary.traps.map(t => `
                     <div class="trap-card">
-                      <div class="trap-wrong"><strong>❌ มักเข้าใจผิด:</strong> ${escapeHtml(t.wrong)}</div>
-                      <div class="trap-right"><strong>✅ ที่ถูกต้องตามกฎหมาย:</strong> ${escapeHtml(t.right)}</div>
+                      <div class="trap-wrong"><strong>❌ มักเข้าใจผิด:</strong> ${highlightLegalText(t.wrong)}</div>
+                      <div class="trap-right"><strong>✅ ที่ถูกต้องตามกฎหมาย:</strong> ${highlightLegalText(t.right)}</div>
                     </div>
                   `).join('')}
                 </div>
@@ -265,13 +270,14 @@ export function renderNotes(container, { params = {}, navigate }) {
               </div>
               <button class="btn btn-outline btn-sm" id="btn-print-sheet">🖨️ พิมพ์ / PDF</button>
             </div>
-            <div class="grid-2" style="gap:12px;">
+            <div class="grid-2" style="gap:12px; margin-bottom:10px;">
               <input id="lookup-search" class="input" value="${escapeHtml(lookupQuery)}" placeholder="🔍 พิมพ์เลขมาตราหรือคำค้นหา...">
               <select id="lookup-subject" class="select">
                 <option value="all">ทุกหมวดวิชา (${SUBJECTS.length} วิชา)</option>
                 ${SUBJECTS.map(s => `<option value="${s.id}" ${lookupSubject === s.id ? 'selected' : ''}>${s.icon} ${escapeHtml(s.shortName)}</option>`).join('')}
               </select>
             </div>
+            ${renderHighlightLegend(true)}
           </div>
           <div id="lookup-results"></div>
         </div>
@@ -450,6 +456,8 @@ export function renderNotes(container, { params = {}, navigate }) {
         secEl.style.display = !summarySearch || text.includes(summarySearch) ? '' : 'none';
       });
     });
+
+    wireHighlightLegend(container, () => render());
 
     container.querySelector('#btn-print-sheet')?.addEventListener('click', () => {
       window.print();

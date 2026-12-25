@@ -164,6 +164,12 @@ PRONUNCIATION_MAP = [
     (r'(?i)\bCEO\b', 'ผู้บริหารสูงสุด'),
     (r'(?i)\bHR\b', 'ฝ่ายบุคคล'),
     (r'(?i)Hearsay', 'พยานบอกเล่า'),
+    (r'(?i)Lemon\s+Law', 'หลักการเปลี่ยนสินค้าใหม่แทนการซ่อม'),
+    (r'(?i)Severability', 'หลักการแยกส่วนที่ไม่เป็นธรรมออกจากส่วนที่สมบูรณ์'),
+    (r'(?i)Conflict\s+of\s+Interest', 'ความขัดแย้งกันระหว่างผลประโยชน์ส่วนตนกับประโยชน์ส่วนรวม'),
+    (r'(?i)Day\s*0', 'วันที่ศูนย์'),
+    (r'อสส\.', 'อัยการสูงสุด '),
+    (r'ป\.ป\.ท\.', 'ปอ ปอ ทอ '),
 
     # Thai legal abbreviations -> crisp full spoken Thai
     (r'พ\.ร\.ป\.', 'พระราชบัญญัติประกอบรัฐธรรมนูญ '),
@@ -304,13 +310,37 @@ def add_spoken(segments, host: str, text: str, pause_after: float = 0.65, intra_
 def load_all_data():
     summaries_p1 = extract_js_export(DATA_DIR / 'summariesPart1.js', 'SUMMARIES_PART1')
     summaries_p2 = extract_js_export(DATA_DIR / 'summariesPart2.js', 'SUMMARIES_PART2')
-    summaries = summaries_p1 + summaries_p2
+    extra_sum_secs = extract_js_export(DATA_DIR / 'supplementaryAddons.js', 'EXTRA_SUMMARY_SECTIONS')
+    summaries = []
+    for s in (summaries_p1 + summaries_p2):
+        addon = extra_sum_secs.get(s['subjectId'])
+        if addon:
+            s = dict(s)
+            s['sections'] = list(s['sections']) + [addon['section']]
+            if addon.get('example'):
+                s['examples'] = list(s.get('examples', [])) + [addon['example']]
+            if addon.get('trap'):
+                s['traps'] = list(s.get('traps', [])) + [addon['trap']]
+        summaries.append(s)
+
     strategy = extract_js_export(DATA_DIR / 'summaries.js', 'TARGET_80_STRATEGY')
     mnemonics = extract_js_export(DATA_DIR / 'summaries.js', 'MNEMONIC_CHEATSHEET')
-    tables = extract_js_export(DATA_DIR / 'summaries.js', 'COMPARISON_TABLES')
-    numbers = extract_js_export(DATA_DIR / 'summaries.js', 'KEY_NUMBERS')
-    law_lookup = extract_js_export(DATA_DIR / 'lawLookup.js', 'LAW_LOOKUP')
-    flashcards = extract_js_export(DATA_DIR / 'flashcards.js', 'FLASHCARDS')
+    tables = (
+        extract_js_export(DATA_DIR / 'summaries.js', 'BASE_COMPARISON_TABLES')
+        + extract_js_export(DATA_DIR / 'supplementaryAddons.js', 'EXTRA_COMPARISON_TABLES')
+    )
+    numbers = (
+        extract_js_export(DATA_DIR / 'summaries.js', 'BASE_KEY_NUMBERS')
+        + extract_js_export(DATA_DIR / 'supplementaryAddons.js', 'EXTRA_KEY_NUMBERS')
+    )
+    law_lookup = (
+        extract_js_export(DATA_DIR / 'lawLookup.js', 'BASE_LAW_LOOKUP')
+        + extract_js_export(DATA_DIR / 'supplementaryAddons.js', 'EXTRA_LAW_LOOKUP')
+    )
+    flashcards = (
+        extract_js_export(DATA_DIR / 'flashcards.js', 'BASE_FLASHCARDS')
+        + extract_js_export(DATA_DIR / 'supplementaryAddons.js', 'EXTRA_FLASHCARDS')
+    )
 
     q_base = extract_js_export(DATA_DIR / 'questions.js', 'BASE_QUESTIONS')
     q_extra = extract_js_export(DATA_DIR / 'questionsExtra.js', 'EXTRA_QUESTIONS')
@@ -320,17 +350,24 @@ def load_all_data():
     q_dp1 = extract_js_export(DATA_DIR / 'questionsDeepPart1.js', 'DEEP_PART1_QUESTIONS')
     q_dp2a = extract_js_export(DATA_DIR / 'questionsDeepPart2A.js', 'DEEP_PART2A_QUESTIONS')
     q_dp2b = extract_js_export(DATA_DIR / 'questionsDeepPart2B.js', 'DEEP_PART2B_QUESTIONS')
-    questions = q_base + q_extra + q_mastery + q_pro + q_ccc + q_dp1 + q_dp2a + q_dp2b
+    q_m500 = extract_js_export(DATA_DIR / 'questionsMaster500.js', 'MASTER500_QUESTIONS')
+    questions = q_base + q_extra + q_mastery + q_pro + q_ccc + q_dp1 + q_dp2a + q_dp2b + q_m500
+    blitz_traps = extract_js_export(DATA_DIR / 'blitzTraps.js', 'BLITZ_TRAPS')
 
     return {
         'summaries': summaries,
+        'extra_sum_secs': extra_sum_secs,
         'strategy': strategy,
         'mnemonics': mnemonics,
         'tables': tables,
         'numbers': numbers,
+        'extra_numbers': extract_js_export(DATA_DIR / 'supplementaryAddons.js', 'EXTRA_KEY_NUMBERS'),
+        'extra_laws': extract_js_export(DATA_DIR / 'supplementaryAddons.js', 'EXTRA_LAW_LOOKUP'),
         'law_lookup': law_lookup,
         'flashcards': flashcards,
-        'questions': questions
+        'questions': questions,
+        'm500_questions': q_m500,
+        'blitz_traps': blitz_traps
     }
 
 
@@ -586,6 +623,83 @@ def build_podcast_parts(data):
         'description': 'เสียงสตูดิโอ Neural ไทยแท้ 2 เสียง เว้นจังหวะฟังสบาย ปิดครบ 4 ขากฎหมายหลัก พร้อม Flashcards 20 ข้อ โจทย์จริง 20 ข้อ ตารางเทียบแบบสัญญา และ 8 มาตราหลัก',
         'segments': segs5,
         'chapters': chaps5
+    })
+
+    # ---- PART 6: กฎหมายเสริมเจ้าพนักงานคดี + มาราธอนจับผิดจุดหลอก & ตัวเลขสำคัญ ----
+    segs6, chaps6 = [], []
+    add_spoken(segs6, 'F', "ยินดีต้อนรับสู่พอดแคสต์ สอบติดเจ้าพนักงานคดี ศาลยุติธรรม พาร์ทที่ 6 ค่ะ พาร์ทพิเศษสำหรับเก็บคะแนนเหนือคู่แข่งทะลุ 85 เปอร์เซ็นต์ขึ้นไปค่ะ", pause_after=0.7)
+    add_spoken(segs6, 'M', "พาร์ทนี้เจาะ 3 กฎหมายเสริมที่ออกสอบศาลยุติธรรมบ่อยมาก คือ พระราชบัญญัติศาลแขวง 2499 พระราชบัญญัติความรับผิดทางละเมิดของเจ้าหน้าที่ 2539 การนับระยะเวลาและตรวจคำฟ้อง ปิดท้ายด้วยมาราธอนถามตอบจริงหรือหลอก 25 จุดหลอก และโจทย์ตุ๊กตาคำนวณ 12 ข้อครับ เริ่มกันเลยครับ", pause_after=1.2)
+
+    extras = data['extra_sum_secs']
+    addon_order = [
+        ('court-org', 'พ.ร.บ.จัดตั้งศาลแขวงและวิ.อาญาในศาลแขวง 2499'),
+        ('court-admin', 'พ.ร.บ.ความรับผิดทางละเมิดของเจ้าหน้าที่ 2539 & จริยธรรม'),
+        ('civil-code', 'การนับระยะเวลา ป.พ.พ. ม.193/3–193/8 & สูตรคำนวณมรดก'),
+        ('civil-crim-proc', 'การตรวจคำคู่ความ ป.วิ.พ. ม.18 & คำนวณวันปิดหมาย-ฝากขัง')
+    ]
+    for sid, chap_title in addon_order:
+        addon = extras.get(sid)
+        if not addon:
+            continue
+        chaps6.append((len(segs6), chap_title))
+        sec = addon['section']
+        add_spoken(segs6, 'F', f"เข้าสู่หัวข้อ {sec['heading']}", pause_after=0.75)
+        for idx, pt in enumerate(sec['points']):
+            add_spoken(segs6, 'M' if idx % 2 == 0 else 'F', pt, pause_after=0.7)
+        if addon.get('example'):
+            ex = addon['example']
+            add_spoken(segs6, 'F', f"ลองดูตัวอย่างคดีตุ๊กตาจริงค่ะ {ex['case']}", pause_after=1.5)
+            add_spoken(segs6, 'M', f"แนววินิจฉัยคือ {ex['answer']} ตามหลัก {ex['reason']}", pause_after=0.9)
+        if addon.get('trap'):
+            tr = addon['trap']
+            add_spoken(segs6, 'F', f"ระวังจุดหลอกคือ {tr['wrong']}", pause_after=0.6)
+            add_spoken(segs6, 'M', f"ที่ถูกต้องตามกฎหมายคือ {tr['right']}", pause_after=0.95)
+
+    # Table #10 + 8 Extra Laws + 12 Extra Key Numbers
+    chaps6.append((len(segs6), "ตารางเทียบ #10 + 8 มาตราเสริม + 12 ตัวเลขสำคัญใหม่"))
+    if len(data['tables']) >= 10:
+        tbl10 = data['tables'][9]
+        add_spoken(segs6, 'F', "มาเทียบความต่างสำคัญในตารางที่ 10 กันค่ะ", pause_after=0.7)
+        add_spoken(segs6, 'M', tbl10['title'], pause_after=0.7)
+        for row in tbl10['rows']:
+            row_desc = ' '.join(f"{h} คือ {c}" for h, c in zip(tbl10['headers'], row))
+            add_spoken(segs6, 'F', row_desc, pause_after=0.75)
+    add_spoken(segs6, 'F', "ต่อด้วยทบทวน 12 ตัวเลขสำคัญชุดใหม่แบบถามตอบเร็วค่ะ", pause_after=0.8)
+    for idx, num in enumerate(data['extra_numbers'], 1):
+        add_spoken(segs6, 'F', f"ตัวเลขที่ {idx} {num['label']} คือเท่าไรคะ", pause_after=2.0)
+        add_spoken(segs6, 'M', f"คำตอบคือ {num['number']} อ้างอิง {num['ref']}", pause_after=0.75)
+
+    # True/False Speed Blitz Audio Drill (25 top traps spread across all 8 subjects!)
+    blitz_pick = data['blitz_traps'][::4][:25]
+    chaps6.append((len(segs6), f"มาราธอนจับผิดตัวบท จริงหรือหลอก? ({len(blitz_pick)} ข้อ)"))
+    add_spoken(segs6, 'F', f"ช่วงไฮไลต์พิเศษ จับผิดตัวบทจริงหรือหลอก จำนวน {len(blitz_pick)} ข้อค่ะ ฟังประโยคแล้วรีบตอบในใจว่า ถูก หรือ ผิด ก่อนฟังเฉลยนะคะ", pause_after=1.0)
+    for idx, t in enumerate(blitz_pick, 1):
+        add_spoken(segs6, 'F', f"ประโยคที่ {idx} {t['statement']} ถูกหรือผิดคะ", pause_after=2.4)
+        verdict = "ถูกต้องตามกฎหมายครับ" if t['isTrue'] else "ผิดครับ มีจุดหลอก"
+        add_spoken(segs6, 'M', f"{verdict} {t['correction']} อ้างอิง {t['citation']}", pause_after=0.85)
+
+    # Top 12 Multi-step Calculation & Supplementary Law Questions from MASTER500
+    m500_hard = [q for q in data['m500_questions'] if q.get('difficulty') == 'hard'][:12]
+    chaps6.append((len(segs6), f"ตะลุยโจทย์ตุ๊กตาคำนวณ & กฎหมายเสริม ({len(m500_hard)} ข้อ)"))
+    add_spoken(segs6, 'M', f"ช่วงสุดท้ายของพาร์ทที่ 6 ตะลุยโจทย์ตุ๊กตาคำนวณและกฎหมายเสริมระดับยาก {len(m500_hard)} ข้อครับ", pause_after=1.0)
+    for idx, q in enumerate(m500_hard, 1):
+        ans = q['options'][q['answerIndex']]
+        add_spoken(segs6, 'F', f"โจทย์ที่ {idx} {q['question']}", pause_after=2.6)
+        add_spoken(segs6, 'M', f"คำตอบที่ถูกต้องคือ {ans}", pause_after=0.55)
+        add_spoken(segs6, 'M', f"อ้างอิง {q['citation']} {q['explanation']}", pause_after=0.6)
+        if q.get('tip'):
+            add_spoken(segs6, 'F', f"จุดเน้นคือ {q['tip']}", pause_after=0.9)
+
+    add_spoken(segs6, 'M', "สุดยอดมากครับ คุณเก็บครบทั้ง 6 พาร์ท ครบทั้ง 4 ขากฎหมายหลัก กฎหมายเฉพาะศาลยุติธรรม กฎหมายเสริม และมาราธอนจับผิดจุดหลอกแล้ว ขอให้สอบผ่านภาค ข. ทะลุ 85 เปอร์เซ็นต์ คว้าอันดับต้นๆ ของบัญชีเจ้าพนักงานคดี ศาลยุติธรรมสมความตั้งใจนะครับ", pause_after=1.2)
+
+    parts.append({
+        'id': 'part6',
+        'filename': 'part6-extra-laws-trap-blitz.mp3',
+        'badge': 'PART 6 • กฎหมายเสริม & จับผิดจุดหลอก',
+        'title': 'เจาะกฎหมายเสริม (ศาลแขวง 2499 + ละเมิดเจ้าหน้าที่ 2539 + นับระยะเวลา) & มาราธอนจับผิดตัวบท',
+        'description': 'เสียงสตูดิโอ Neural ไทยแท้ 2 เสียง เจาะ 3 กฎหมายเสริมออกสอบบ่อย + ตารางเทียบ #10 + 12 ตัวเลขใหม่ + ถามตอบจริงหรือหลอก 25 ข้อ + โจทย์ตุ๊กตาคำนวณ 12 ข้อ',
+        'segments': segs6,
+        'chapters': chaps6
     })
 
     return parts

@@ -18,6 +18,42 @@ import { getTodayKey } from './utils.js';
 
 const STORAGE_KEY = 'coj_case_officer_prep_v1';
 
+const SRS_INTERVALS = [1, 3, 7, 14, 30];
+
+function addDaysToToday(days) {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + days);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function hydrateSrsInPlace(st) {
+  const today = getTodayKey();
+  if (!st.flashcardSrs || typeof st.flashcardSrs !== 'object') {
+    st.flashcardSrs = {};
+  }
+  Object.entries(st.questionStats || {}).forEach(([qid, qst]) => {
+    if (!qst || !qst.attempts) return;
+    if (typeof qst.wrongCount !== 'number') {
+      qst.wrongCount = Math.max(0, (qst.attempts || 0) - (qst.correct || 0));
+    }
+    if (!qst.nextReviewDate) {
+      if (!qst.lastCorrect) {
+        qst.srsLevel = 0;
+        qst.srsInterval = 0;
+        qst.nextReviewDate = today; // Wrong previously -> due immediately!
+      } else {
+        qst.srsLevel = 1;
+        qst.srsInterval = 3;
+        qst.nextReviewDate = addDaysToToday(3);
+      }
+    }
+  });
+}
+
 function defaultExamDate() {
   return '2027-01-16';
 }
@@ -38,6 +74,8 @@ function createInitialState() {
     customQuestions: [],
     // flashcardId -> 'new' | 'learning' | 'mastered'
     flashcardStatus: {},
+    // flashcardId -> { level, interval, nextReviewDate }
+    flashcardSrs: {},
     customFlashcards: [],
     // summaryId -> true
     readSummaries: {},
@@ -75,6 +113,7 @@ function loadState() {
     const parsed = JSON.parse(raw);
     const merged = { ...createInitialState(), ...parsed };
     updateStreakInPlace(merged);
+    hydrateSrsInPlace(merged);
     ensureRpgState(merged);
     return merged;
   } catch {
@@ -199,9 +238,28 @@ export function awardRpgReward({
 }
 
 export function recordQuestionAnswer(questionId, isCorrect, meta = {}) {
-  const cur = state.questionStats[questionId] || { attempts: 0, correct: 0, lastCorrect: false };
+  const cur = state.questionStats[questionId] || {
+    attempts: 0,
+    correct: 0,
+    wrongCount: 0,
+    lastCorrect: false,
+    srsLevel: 0,
+    srsInterval: 0,
+    nextReviewDate: getTodayKey()
+  };
   cur.attempts += 1;
-  if (isCorrect) cur.correct += 1;
+  if (isCorrect) {
+    cur.correct += 1;
+    const nextLv = Math.min(SRS_INTERVALS.length, (cur.srsLevel || 0) + 1);
+    cur.srsLevel = nextLv;
+    cur.srsInterval = SRS_INTERVALS[nextLv - 1];
+    cur.nextReviewDate = addDaysToToday(cur.srsInterval);
+  } else {
+    cur.wrongCount = (cur.wrongCount || 0) + 1;
+    cur.srsLevel = 0;
+    cur.srsInterval = 1;
+    cur.nextReviewDate = addDaysToToday(1);
+  }
   cur.lastCorrect = isCorrect;
   cur.lastAnsweredAt = new Date().toISOString();
   state.questionStats[questionId] = cur;
@@ -261,6 +319,55 @@ export function getWrongQuestionIds() {
     .map(([id]) => id);
 }
 
+export function getDueSrsQuestionIds() {
+  const today = getTodayKey();
+  const allIds = new Set(getAllQuestions().map(q => q.id));
+  return Object.entries(state.questionStats)
+    .filter(([id, st]) => allIds.has(id) && st.attempts > 0 && (!st.lastCorrect || (st.nextReviewDate && st.nextReviewDate <= today)))
+    .sort((a, b) => {
+      const aWrong = a[1].lastCorrect ? 1 : 0;
+      const bWrong = b[1].lastCorrect ? 1 : 0;
+      if (aWrong !== bWrong) return aWrong - bWrong;
+      return (a[1].srsLevel || 0) - (b[1].srsLevel || 0);
+    })
+    .map(([id]) => id);
+}
+
+export function getNemesisQuestionIds() {
+  const allIds = new Set(getAllQuestions().map(q => q.id));
+  return Object.entries(state.questionStats)
+    .filter(([id, st]) => allIds.has(id) && ((st.wrongCount || 0) >= 2 || (!st.lastCorrect && (st.wrongCount || 0) >= 1 && st.attempts >= 2)))
+    .sort((a, b) => (b[1].wrongCount || 0) - (a[1].wrongCount || 0))
+    .map(([id]) => id);
+}
+
+export function getDueFlashcardIds() {
+  const today = getTodayKey();
+  const all = getAllFlashcards();
+  const srs = state.flashcardSrs || {};
+  return all.filter(c => {
+    const status = state.flashcardStatus[c.id];
+    if (!status) return false; // only started cards enter SRS due queue; new cards have their own filter
+    const info = srs[c.id];
+    if (!info || !info.nextReviewDate) return status !== 'mastered';
+    return info.nextReviewDate <= today;
+  }).map(c => c.id);
+}
+
+export function getWeakCitationsSummary(limit = 4) {
+  const qMap = new Map(getAllQuestions().map(q => [q.id, q]));
+  const byCite = {};
+  Object.entries(state.questionStats || {}).forEach(([id, st]) => {
+    const w = st?.wrongCount || 0;
+    if (w <= 0) return;
+    const q = qMap.get(id);
+    if (!q || !q.citation) return;
+    if (!byCite[q.citation]) byCite[q.citation] = { citation: q.citation, subjectId: q.subjectId, wrongs: 0 };
+    byCite[q.citation].wrongs += w;
+  });
+  return Object.values(byCite).sort((a, b) => b.wrongs - a.wrongs).slice(0, limit);
+}
+
 export function toggleBookmark(questionId) {
   const idx = state.bookmarkedQuestions.indexOf(questionId);
   if (idx >= 0) {
@@ -304,6 +411,17 @@ export function deleteCustomQuestion(id) {
 export function setFlashcardStatus(cardId, status) {
   const prev = state.flashcardStatus[cardId];
   state.flashcardStatus[cardId] = status;
+  if (!state.flashcardSrs) state.flashcardSrs = {};
+  const prevSrs = state.flashcardSrs[cardId] || { level: 0, interval: 0 };
+  if (status === 'new') {
+    state.flashcardSrs[cardId] = { level: 0, interval: 0, nextReviewDate: getTodayKey() };
+  } else if (status === 'learning') {
+    state.flashcardSrs[cardId] = { level: 1, interval: 1, nextReviewDate: addDaysToToday(1) };
+  } else if (status === 'mastered') {
+    const nextLv = Math.min(SRS_INTERVALS.length, Math.max(2, (prevSrs.level || 1) + 1));
+    const interval = SRS_INTERVALS[nextLv - 1];
+    state.flashcardSrs[cardId] = { level: nextLv, interval, nextReviewDate: addDaysToToday(interval) };
+  }
   const rpg = ensureRpgState(state);
 
   if (!rpg.dailyFlashcardIds || rpg.dailyFlashcardDate !== getTodayKey()) {
@@ -518,6 +636,7 @@ export function importStateJson(jsonStr) {
     throw new Error('รูปแบบไฟล์สำรองข้อมูลไม่ถูกต้อง');
   }
   state = { ...createInitialState(), ...parsed };
+  hydrateSrsInPlace(state);
   ensureRpgState(state);
   saveState();
 }
@@ -674,6 +793,32 @@ export function toggleRpgSfx() {
   saveState();
   if (rpg.sfxEnabled) playSfx('correct', true, 1);
   return rpg.sfxEnabled;
+}
+
+export function recordMiniGameScore(gameKey, score, correctCount, bestComboInRun = 0) {
+  const rpg = ensureRpgState(state);
+  if (gameKey === 'blitz') {
+    rpg.bestBlitzScore = Math.max(rpg.bestBlitzScore || 0, score);
+    rpg.blitzPlays = (rpg.blitzPlays || 0) + 1;
+  } else if (gameKey === 'sniper') {
+    rpg.bestSniperScore = Math.max(rpg.bestSniperScore || 0, score);
+    rpg.sniperPlays = (rpg.sniperPlays || 0) + 1;
+  }
+  if (correctCount > 0) {
+    rpg.dailyProgress.todayCorrect = (rpg.dailyProgress.todayCorrect || 0) + correctCount;
+  }
+  if (bestComboInRun > (rpg.bestCombo || 0)) rpg.bestCombo = bestComboInRun;
+  if (bestComboInRun > (rpg.dailyProgress.todayBestCombo || 0)) {
+    rpg.dailyProgress.todayBestCombo = bestComboInRun;
+  }
+  const baseXp = Math.min(220, correctCount * 12 + (score >= 100 ? 40 : 0));
+  const baseGold = Math.min(130, correctCount * 7 + (score >= 100 ? 25 : 0));
+  return awardRpgReward({
+    baseXp,
+    baseGold,
+    floatLabel: gameKey === 'blitz' ? `⚡ จบ Speed Blitz (${score} แต้ม)!` : `🎯 จบสไนเปอร์ตัวเลข (${score} แต้ม)!`,
+    sfx: score >= 80 ? 'quest' : 'correct'
+  });
 }
 
 export function computeAnalytics() {

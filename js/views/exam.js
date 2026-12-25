@@ -5,6 +5,8 @@ import {
   getAllQuestions,
   getState,
   getWrongQuestionIds,
+  getDueSrsQuestionIds,
+  getNemesisQuestionIds,
   recordQuestionAnswer,
   toggleBookmark,
   saveQuestionNote,
@@ -20,7 +22,10 @@ import {
   formatSeconds,
   shuffleArray,
   showToast,
-  THAI_OPTION_LABELS
+  THAI_OPTION_LABELS,
+  highlightLegalText,
+  renderHighlightLegend,
+  wireHighlightLegend
 } from '../utils.js';
 
 let activeTimerId = null;
@@ -50,6 +55,8 @@ export function renderExam(container, { params = {}, navigate }) {
   const allQuestions = getAllQuestions();
   const hardQuestions = allQuestions.filter(q => q.difficulty === 'hard');
   const wrongIds = getWrongQuestionIds();
+  const srsIds = getDueSrsQuestionIds();
+  const nemesisIds = getNemesisQuestionIds();
   const bookmarkedIds = state.bookmarkedQuestions;
 
   let session = null;
@@ -90,14 +97,22 @@ export function renderExam(container, { params = {}, navigate }) {
 
         <div class="grid-2">
           <div class="card" style="border-top: 4px solid var(--danger);">
-            <div class="badge badge-danger" style="margin-bottom:10px;">แก้จุดอ่อนให้หายขาด</div>
-            <h3 class="card-title" style="margin-bottom:6px;">🎯 เก็บตกข้อที่เคยตอบผิด</h3>
+            <div class="badge badge-danger" style="margin-bottom:10px;">แก้จุดอ่อนให้หายขาด + เส้นโค้งการลืม SRS</div>
+            <h3 class="card-title" style="margin-bottom:6px;">🎯 เก็บตกข้อผิด & ทบทวน SRS / ข้อปราบเซียน</h3>
             <p style="font-size:0.9rem; color:var(--text-secondary); margin-bottom:16px;">
-              ดึงเฉพาะข้อที่คุณตอบผิดครั้งล่าสุดมาฝึกทำซ้ำพร้อมเฉลยทันที เพื่ออุดรอยรั่วก่อนเข้าห้องสอบจริง
+              ดึงข้อที่ถึงรอบทบทวนตามเส้นโค้งการลืม (SRS), ข้อที่ตอบผิดล่าสุด หรือข้อที่ผิดซ้ำ ≥ 2 ครั้งมาซ่อมเฉพาะจุด
             </p>
-            <button class="btn btn-danger" id="start-wrong-drill" ${wrongIds.length === 0 ? 'disabled' : ''}>
-              ${wrongIds.length > 0 ? `ฝึกข้อที่ผิด (${wrongIds.length} ข้อ)` : 'ยังไม่มีข้อผิด — ยอดเยี่ยม!'}
-            </button>
+            <div class="row-wrap" style="gap:8px;">
+              <button class="btn btn-primary btn-sm" id="start-srs-drill" ${srsIds.length === 0 ? 'disabled' : ''}>
+                🧠 คิวทบทวน SRS (${srsIds.length} ข้อ)
+              </button>
+              <button class="btn btn-danger btn-sm" id="start-wrong-drill" ${wrongIds.length === 0 ? 'disabled' : ''}>
+                ${wrongIds.length > 0 ? `🎯 ข้อที่ผิดล่าสุด (${wrongIds.length})` : 'ไม่มีข้อผิด'}
+              </button>
+              <button class="btn btn-outline btn-sm" id="start-nemesis-drill" ${nemesisIds.length === 0 ? 'disabled' : ''}>
+                💀 ข้อผิดซ้ำ (${nemesisIds.length})
+              </button>
+            </div>
           </div>
 
           <div class="card" style="border-top: 4px solid var(--info);">
@@ -252,6 +267,30 @@ export function renderExam(container, { params = {}, navigate }) {
       startSession({
         label: `เจาะข้อสอบระดับยากครบทุกข้อ (${qs.length} ข้อ)`,
         mode: 'hard',
+        questions: qs,
+        instantFeedback: true,
+        timeLimitSec: 0
+      });
+    });
+
+    container.querySelector('#start-srs-drill')?.addEventListener('click', () => {
+      const qs = allQuestions.filter(q => srsIds.includes(q.id)).slice(0, 25);
+      if (!qs.length) return;
+      startSession({
+        label: `🧠 คิวทบทวนตามเส้นโค้งการลืม SRS (${qs.length} ข้อ)`,
+        mode: 'srs',
+        questions: qs,
+        instantFeedback: true,
+        timeLimitSec: 0
+      });
+    });
+
+    container.querySelector('#start-nemesis-drill')?.addEventListener('click', () => {
+      const qs = allQuestions.filter(q => nemesisIds.includes(q.id));
+      if (!qs.length) return;
+      startSession({
+        label: `💀 ซ่อมข้อปราบเซียนที่ผิดซ้ำ (${qs.length} ข้อ)`,
+        mode: 'nemesis',
         questions: qs,
         instantFeedback: true,
         timeLimitSec: 0
@@ -593,8 +632,9 @@ export function renderExam(container, { params = {}, navigate }) {
                   <strong>${picked === q.answerIndex ? '✅ ตอบถูกต้อง!' : `❌ เฉลยที่ถูกต้องคือข้อ ${THAI_OPTION_LABELS[q.answerIndex]}.`}</strong>
                   <span class="explanation-citation">📜 ${escapeHtml(q.citation)}</span>
                 </div>
-                <p>${escapeHtml(q.explanation)}</p>
-                ${q.tip ? `<div class="tip-callout">💡 <strong>จุดหลอกที่ออกสอบบ่อย:</strong> ${escapeHtml(q.tip)}</div>` : ''}
+                <p>${highlightLegalText(q.explanation)}</p>
+                ${q.tip ? `<div class="tip-callout">💡 <strong>จุดหลอกที่ออกสอบบ่อย:</strong> ${highlightLegalText(q.tip)}</div>` : ''}
+                ${renderHighlightLegend(true)}
                 <div style="margin-top:6px;">
                   <label class="form-label" style="font-size:0.84rem;" for="q-personal-note">📝 โน้ตส่วนตัวสำหรับข้อนี้</label>
                   <div class="row-wrap" style="margin-top:4px;">
@@ -766,6 +806,8 @@ export function renderExam(container, { params = {}, navigate }) {
       showToast('บันทึกโน้ตสำหรับข้อนี้แล้ว');
     });
 
+    wireHighlightLegend(container, () => renderActiveQuestion());
+
     container.querySelectorAll('[data-jump-idx]').forEach(btn => {
       btn.addEventListener('click', () => {
         session.currentIndex = Number(btn.dataset.jumpIdx);
@@ -892,7 +934,7 @@ export function renderExam(container, { params = {}, navigate }) {
                     ${!isRight ? `<br>เฉลย: <strong style="color:var(--success);">${THAI_OPTION_LABELS[q.answerIndex]}. ${escapeHtml(q.options[q.answerIndex])}</strong>` : ''}
                   </div>
                   <div style="font-size:0.86rem; color:var(--text-muted);">
-                    📜 ${escapeHtml(q.citation)} — ${escapeHtml(q.explanation)}
+                    📜 ${escapeHtml(q.citation)} — ${highlightLegalText(q.explanation)}
                   </div>
                 </div>
               `;
@@ -918,6 +960,34 @@ export function renderExam(container, { params = {}, navigate }) {
   // Handle deep-linked quick start from dashboard or RPG Boss Arena
   if (params.autoMode === 'boss' && params.bossId) {
     startBossSession(params.bossId);
+  } else if (params.autoMode === 'srs') {
+    const qs = allQuestions.filter(q => srsIds.includes(q.id)).slice(0, 25);
+    if (qs.length > 0) {
+      startSession({
+        label: `🧠 คิวทบทวนตามเส้นโค้งการลืม SRS (${qs.length} ข้อ)`,
+        mode: 'srs',
+        questions: qs,
+        instantFeedback: true,
+        timeLimitSec: 0
+      });
+    } else {
+      showToast('เยี่ยมมาก! ไม่มีข้อสอบค้างในคิวทบทวน SRS วันนี้แล้ว');
+      renderSetup();
+    }
+  } else if (params.autoMode === 'nemesis') {
+    const qs = allQuestions.filter(q => nemesisIds.includes(q.id));
+    if (qs.length > 0) {
+      startSession({
+        label: `💀 ซ่อมข้อปราบเซียนที่ผิดซ้ำ (${qs.length} ข้อ)`,
+        mode: 'nemesis',
+        questions: qs,
+        instantFeedback: true,
+        timeLimitSec: 0
+      });
+    } else {
+      showToast('ยังไม่มีข้อที่ตอบผิดซ้ำ ≥ 2 ครั้ง!');
+      renderSetup();
+    }
   } else if (params.autoMode === 'official50') {
     startSession({
       label: 'สอบจำลองสัดส่วนจริง ภาค ข. 200 คะแนน (50 ข้อ: หมวด 1=20 / หมวด 2=30)',

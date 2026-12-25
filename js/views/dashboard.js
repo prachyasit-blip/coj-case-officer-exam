@@ -1,5 +1,14 @@
 import { EXAM_INFO, SUBJECTS } from '../../data/syllabus.js';
-import { computeAnalytics, getState, isDailyCompletedToday, getRpgOverview } from '../storage.js';
+import {
+  computeAnalytics,
+  getState,
+  isDailyCompletedToday,
+  getRpgOverview,
+  getDueSrsQuestionIds,
+  getNemesisQuestionIds,
+  getDueFlashcardIds,
+  getWeakCitationsSummary
+} from '../storage.js';
 import { escapeHtml, formatThaiDate } from '../utils.js';
 
 function renderScoreChart(history) {
@@ -65,6 +74,10 @@ export function renderDashboard(container, { navigate }) {
   const subjectsHit80 = stats.subjectMetrics.filter(s => s.answered > 0 && s.accuracy >= 80).length;
   const dailyDone = isDailyCompletedToday();
   const { rpg, levelInfo, quests, bossesDefeatedCount } = getRpgOverview();
+  const dueSrsQ = getDueSrsQuestionIds();
+  const nemesisQ = getNemesisQuestionIds();
+  const dueFc = getDueFlashcardIds();
+  const weakCites = getWeakCitationsSummary(4);
 
   const renderSubjectRow = (sub) => {
     const statusBadge = sub.answered === 0
@@ -149,7 +162,49 @@ export function renderDashboard(container, { navigate }) {
             📋 เควส ${quests.claimableCount > 0 ? `(🎁 รับ ${quests.claimableCount}!)` : ''}
           </button>
           <button class="btn btn-danger btn-sm" id="dash-go-bosses">👹 สู้บอส 8 วิชา</button>
+          <button class="btn btn-gold btn-sm" id="dash-go-blitz">⚡ จับผิดตัวบท</button>
+          <button class="btn btn-outline btn-sm" id="dash-go-sniper">🎯 สไนเปอร์ตัวเลข</button>
           <button class="btn btn-primary btn-sm" id="dash-go-skills">⚡ สกิล (${rpg.skillPoints || 0} SP)</button>
+        </div>
+      </section>
+
+      <!-- SRS Spaced Repetition & Nemesis Weakness Clinic -->
+      <section class="grid-2">
+        <div class="card" style="border-left:4px solid #7C3AED;">
+          <div class="row-between" style="margin-bottom:6px;">
+            <h3 class="card-title">🧠 คิวทบทวนตามเส้นโค้งการลืม (SRS วันนี้)</h3>
+            <span class="badge ${dueSrsQ.length + dueFc.length > 0 ? 'badge-warning' : 'badge-success'}">
+              ${dueSrsQ.length + dueFc.length > 0 ? `ถึงรอบ ${dueSrsQ.length} ข้อ • ${dueFc.length} การ์ด` : '✓ เคลียร์คิววันนี้แล้ว'}
+            </span>
+          </div>
+          <p style="font-size:0.86rem; color:var(--text-secondary); margin-bottom:12px;">
+            ระบบจัดรอบทบทวนอัตโนมัติ (ผิด → 1 วัน • ถูก → 3 → 7 → 14 → 30 วัน) ให้สมองจำแม่นถาวรก่อนถึงวันสอบจริง
+          </p>
+          <div class="row-wrap" style="gap:8px;">
+            <button class="btn btn-primary btn-sm" id="dash-start-srs" ${dueSrsQ.length === 0 ? 'disabled' : ''}>
+              🧠 ลุยคิวทบทวน SRS (${dueSrsQ.length} ข้อ)
+            </button>
+            <button class="btn btn-outline btn-sm" id="dash-start-srs-fc" ${dueFc.length === 0 ? 'disabled' : ''}>
+              🃏 การ์ดถึงรอบ (${dueFc.length} ใบ)
+            </button>
+          </div>
+        </div>
+
+        <div class="card" style="border-left:4px solid var(--danger);">
+          <div class="row-between" style="margin-bottom:6px;">
+            <h3 class="card-title">🩺 คลินิกข้อปราบเซียน (ผิดซ้ำ ≥ 2 ครั้ง)</h3>
+            <span class="badge ${nemesisQ.length > 0 ? 'badge-danger' : 'badge-success'}">
+              ${nemesisQ.length > 0 ? `พบ ${nemesisQ.length} ข้อที่พลาดซ้ำ` : 'ยังไม่มีข้อผิดซ้ำ'}
+            </span>
+          </div>
+          ${weakCites.length > 0 ? `
+            <div class="row-wrap" style="gap:6px; margin-bottom:10px;">
+              ${weakCites.map(c => `<span class="badge badge-danger" title="ตอบผิดสะสม ${c.wrongs} ครั้ง">⚠️ ${escapeHtml(c.citation)} (×${c.wrongs})</span>`).join('')}
+            </div>
+          ` : `<p style="font-size:0.86rem; color:var(--text-muted); margin-bottom:12px;">เมื่อทำข้อสอบแล้วพลาดซ้ำในมาตราเดิม ระบบจะจับจุดอ่อนมารวมไว้ให้ซ่อมตรงจุดที่นี่ทันที</p>`}
+          <button class="btn btn-danger btn-sm" id="dash-start-nemesis" ${nemesisQ.length === 0 ? 'disabled' : ''}>
+            💀 ซ่อมข้อปราบเซียน (${nemesisQ.length} ข้อ)
+          </button>
         </div>
       </section>
 
@@ -232,7 +287,7 @@ export function renderDashboard(container, { navigate }) {
             `).join('')}
 
             <div class="grid-3" style="gap:10px; margin-top:4px;">
-              <button class="btn btn-outline btn-sm" id="dash-go-podcasts">🎧 พอดแคสต์ MP3 (5 พาร์ท)</button>
+              <button class="btn btn-outline btn-sm" id="dash-go-podcasts">🎧 พอดแคสต์ MP3 (6 พาร์ท)</button>
               <button class="btn btn-outline btn-sm" id="dash-go-flashcards">🃏 Flashcards (${stats.totalFlashcards - stats.masteredFlashcards})</button>
               <button class="btn btn-outline btn-sm" id="dash-go-planner">📅 แผน 30 วัน (${stats.completedDaysCount}/${stats.totalPlanDays})</button>
             </div>
@@ -286,7 +341,12 @@ export function renderDashboard(container, { navigate }) {
   container.querySelector('#dash-go-planner')?.addEventListener('click', () => navigate('planner'));
   container.querySelector('#dash-go-quests')?.addEventListener('click', () => navigate('rpg', { tab: 'quests' }));
   container.querySelector('#dash-go-bosses')?.addEventListener('click', () => navigate('rpg', { tab: 'bosses' }));
+  container.querySelector('#dash-go-blitz')?.addEventListener('click', () => navigate('rpg', { tab: 'blitz' }));
+  container.querySelector('#dash-go-sniper')?.addEventListener('click', () => navigate('rpg', { tab: 'sniper' }));
   container.querySelector('#dash-go-skills')?.addEventListener('click', () => navigate('rpg', { tab: 'skills' }));
+  container.querySelector('#dash-start-srs')?.addEventListener('click', () => navigate('exam', { autoMode: 'srs' }));
+  container.querySelector('#dash-start-srs-fc')?.addEventListener('click', () => navigate('flashcards', { filter: 'due' }));
+  container.querySelector('#dash-start-nemesis')?.addEventListener('click', () => navigate('exam', { autoMode: 'nemesis' }));
 
   container.querySelectorAll('[data-practice-subject]').forEach(btn => {
     btn.addEventListener('click', () => {

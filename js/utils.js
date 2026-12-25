@@ -108,3 +108,116 @@ export function speakThai(text, onEnd) {
   window.speechSynthesis.speak(utter);
   return true;
 }
+
+// ==================== 4-COLOR SMART LEGAL HIGHLIGHTER ====================
+const HL_STORAGE_KEY = 'coj_highlight_prefs_v1';
+
+const DEFAULT_HL_PREFS = {
+  enabled: true,
+  critical: true,
+  number: true,
+  statute: true,
+  concept: true
+};
+
+export function getHighlightPrefs() {
+  try {
+    const raw = localStorage.getItem(HL_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_HL_PREFS };
+    return { ...DEFAULT_HL_PREFS, ...JSON.parse(raw) };
+  } catch {
+    return { ...DEFAULT_HL_PREFS };
+  }
+}
+
+export function updateHighlightPrefs(patch) {
+  const next = { ...getHighlightPrefs(), ...patch };
+  try {
+    localStorage.setItem(HL_STORAGE_KEY, JSON.stringify(next));
+  } catch {}
+  return next;
+}
+
+const HL_RULES = [
+  {
+    type: 'critical',
+    // 🔴 จำขึ้นใจ! ข้อยกเว้น / ข้อห้าม / ผลทางกฎหมายรุนแรง
+    pattern: '(?:ตกเป็นโมฆะทั้งหมด|ตกเป็นโมฆะ|เป็นโมฆะทั้งหมด|เป็นโมฆะ|ไม่เป็นโมฆะ|เป็นโมฆียะ|โมฆียะ|โมฆะ|ฟ้องร้องบังคับคดีไม่ได้|ฟ้องร้องให้บังคับคดีหาได้ไม่|ห้ามฟ้องตัวเจ้าหน้าที่(?:โดยตรง)?|ห้ามมิให้|ห้ามไม่ให้|ห้ามตั้งศาลเฉพาะกิจ|ห้ามย้ายผู้พิพากษา|ห้ามนำหลักลูกหนี้ร่วม|ห้ามนำไปสืบ|ห้ามรับฟังเด็ดขาด|ศาลยก(?:อายุความ)?ขึ้นอ้างเองไม่ได้|เป็นที่สุด|เว้นแต่|ข้อยกเว้น(?:สำคัญ)?|ประมาทเลินเล่ออย่างร้ายแรง|โดยทุจริต|หลุดพ้น(?:เฉพาะ)?|จำเลยต้องมาแสดงตน|ไม่ถูกผู้สืบสันดานตัดสิทธิ|ไม่ถูกบุตรตัดสิทธิ|ไม่มีสิทธิรับบำเหน็จบำนาญ|มีสิทธิรับบำเหน็จบำนาญ|สั่งเปลี่ยนผลคำพิพากษาไม่ได้)'
+  },
+  {
+    type: 'number',
+    // 🟡 ตัวเลข / ระยะเวลา / อายุความ / ทุนทรัพย์ / อัตราโทษ / ดอกเบี้ย
+    pattern: '(?:(?:ไม่เกิน|ตั้งแต่|กว่า|เกิน|อย่างน้อย|อย่างสูง|ภายใน|รวมไม่เกิน|คราวละไม่เกิน)?\\s*(?:\\d{1,3}(?:,\\d{3})+|\\d+(?:\\.\\d+)?)\\s*(?:บาท|วันทำการ|วัน|ชั่วโมง|ชม\\.|เดือน|ปีบริบูรณ์|ปี|เท่า|คน|ครั้ง|คราว|ผัด|สถาน|ลำดับ|ข้อ|วาระ|%|เปอร์เซ็นต์)|ร้อยละ\\s*\\d+(?:\\.\\d+)?(?:\\s*ต่อปี)?|คนที่\\s*5[0-2]|15\\+15|9-9-30|1\\s*/\\s*10\\s*ปี|3\\s*/\\s*10\\s*ปี|6\\s*เดือน|48\\s*ชั่วโมง|1/2|2/3|3\\s*ใน\\s*4)'
+  },
+  {
+    type: 'statute',
+    // 🔵 เลขมาตรา / องค์กรศาล / ตำแหน่งสำคัญ
+    pattern: '(?:(?:มาตรา|ม\\.)\\s*\\d+(?:/\\d+)?(?:\\s*(?:ทวิ|ตรี|จัตวา|เบญจ|ฉ|สัตต))?(?:\\s*(?:วรรค(?:หนึ่ง|สอง|สาม|สี่|ท้าย|\\d+)|ว\\.\\d+|\\(\\d+\\)))?|ก\\.ต\\.|ก\\.บ\\.ศ\\.|ก\\.ศ\\.|ป\\.ป\\.ช\\.|ป\\.ป\\.ท\\.|สคบ\\.|ประธานศาลฎีกา|ประธานศาลอุทธรณ์|ศาลอุทธรณ์คดีชำนัญพิเศษ|ศาลฎีกาแผนกคดีอาญาของผู้ดำรงตำแหน่งทางการเมือง|คณะกรรมการวินิจฉัยชี้ขาดอำนาจหน้าที่ระหว่างศาล|เจ้าพนักงานคดี(?:ปฏิบัติการ)?|อัยการสูงสุด|ศาลรัฐธรรมนูญ|ศาลปกครอง|ศาลแขวง|ศาลจังหวัด)'
+  },
+  {
+    type: 'concept',
+    // 🟢 หลักกฎหมาย / สิทธิประโยชน์ / สูตรสำคัญ
+    pattern: '(?:ระบบไต่สวน(?:เต็มรูปแบบ)?|ระบบกล่าวหา|Strict Liability|Reverse Burden of Proof|Class Action|Opt-out|Confidentiality|Therapeutic Justice|Value-based Confiscation|Piercing the Corporate Veil|Pure Economic Loss|Non-Compete(?: Clause)?|Contra Proferentem|กลับภาระการพิสูจน์|พิพากษาเกินคำขอได้|ฟ้องด้วยวาจา|ยกเว้นค่าฤชาธรรมเนียม|ค่าเสียหาย(?:เชิงลงโทษ|เพื่อการลงโทษ)|เจาะม่านนิติบุคคล|ครอบครองปรปักษ์|สมรสเท่าเทียม|ลาภมิควรได้|รับช่วงสิทธิ|สินสมรส|สินส่วนตัว|ไกล่เกลี่ยก่อนฟ้อง|รอการลงโทษ|สันนิษฐานว่า(?:เป็นผู้)?บริสุทธิ์|ไม่นับวันแรก|วันเริ่มทำงานใหม่|ผัดฟ้องฝากขัง|ผัดฟ้อง|ฝากขัง|บังคับ(?:ได้เพียง)?เท่าที่เป็นธรรม|ดุลยภาพแห่งสิทธิ|นิติกรรมอำพราง|สำคัญผิดในสาระสำคัญ|สำคัญผิดในคุณสมบัติ|มรดกแทนที่|พินัยกรรมแบบเขียนเองทั้งฉบับ|พินัยกรรมแบบธรรมดา)'
+  }
+];
+
+export function highlightLegalText(text = '') {
+  const escaped = escapeHtml(text);
+  const prefs = getHighlightPrefs();
+  if (!prefs.enabled) return escaped;
+
+  const activeRules = HL_RULES.filter(r => prefs[r.type]);
+  if (!activeRules.length) return escaped;
+
+  const combined = new RegExp(
+    activeRules.map(r => `(?<${r.type}>${r.pattern})`).join('|'),
+    'g'
+  );
+
+  return escaped.replace(combined, (match, ...args) => {
+    const groups = args[args.length - 1];
+    if (!groups) return match;
+    for (const r of activeRules) {
+      if (groups[r.type] !== undefined) {
+        return `<mark class="hl hl-${r.type}">${match}</mark>`;
+      }
+    }
+    return match;
+  });
+}
+
+export function renderHighlightLegend(compact = false) {
+  const p = getHighlightPrefs();
+  const chips = [
+    { key: 'critical', cls: 'hl-critical', label: '🔴 จำขึ้นใจ / ข้อยกเว้น / โมฆะ' },
+    { key: 'number', cls: 'hl-number', label: '🟡 ตัวเลข / ระยะเวลา / อายุความ' },
+    { key: 'statute', cls: 'hl-statute', label: '🔵 เลขมาตรา / องค์กรศาล' },
+    { key: 'concept', cls: 'hl-concept', label: '🟢 หลักกฎหมาย / สิทธิสำคัญ' }
+  ];
+  return `
+    <div class="hl-legend-bar ${compact ? 'compact' : ''}">
+      <div class="hl-legend-chips">
+        <button type="button" class="hl-toggle-btn ${p.enabled ? 'active' : ''}" data-hl-toggle="enabled" title="เปิดหรือปิดสีไฮไลท์ทั้งหมด">
+          🖍️ ${p.enabled ? 'ไฮไลท์: เปิด' : 'ไฮไลท์: ปิด'}
+        </button>
+        ${p.enabled ? chips.map(c => `
+          <button type="button" class="hl-chip ${c.cls} ${p[c.key] ? 'on' : 'off'}" data-hl-toggle="${c.key}" title="คลิกเพื่อเปิด/ปิดไฮไลท์สีนี้">
+            ${c.label}
+          </button>
+        `).join('') : '<span style="font-size:0.8rem; color:var(--text-muted);">กดเปิดเพื่อไฮไลท์คำสำคัญแยกสีอัตโนมัติ</span>'}
+      </div>
+    </div>
+  `;
+}
+
+export function wireHighlightLegend(rootEl, onChange) {
+  if (!rootEl) return;
+  rootEl.querySelectorAll('[data-hl-toggle]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.hlToggle;
+      const cur = getHighlightPrefs();
+      updateHighlightPrefs({ [key]: !cur[key] });
+      if (typeof onChange === 'function') onChange();
+    });
+  });
+}
